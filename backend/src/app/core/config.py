@@ -14,12 +14,16 @@ class Settings(BaseSettings):
         static_dir: Directory holding the built frontend. ``None`` means the
             API runs alone, which is the case in local development where Vite
             serves the frontend.
+        warehouse_id: The Databricks SQL warehouse the gold layer is read
+            through. ``None`` means no warehouse: the app then shows demo
+            data and says so, which is the case in local development.
     """
 
     model_config = SettingsConfigDict(env_prefix="APP_", frozen=True)
 
     version: str = "0.0.0-dev"
     static_dir: Path | None = None
+    warehouse_id: str | None = None
 
 
 def get_settings(request: Request) -> Settings:

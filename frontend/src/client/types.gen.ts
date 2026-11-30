@@ -5,6 +5,247 @@ export type ClientOptions = {
 };
 
 /**
+ * Access
+ *
+ * Who the caller is and what they may see.
+ */
+export type Access = {
+    /**
+     * Countries
+     */
+    countries: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Querying As
+     */
+    querying_as: 'user' | 'service principal' | 'demo';
+    /**
+     * Source
+     */
+    source: string;
+};
+
+/**
+ * Assumptions
+ *
+ * How the projection is calculated. Every field has the standard value as default.
+ *
+ * Attributes:
+ * uom: Unit of measure of all quantities.
+ * demand_basis: ``policy`` = effective daily demand times the days left
+ * in each period; ``forecast`` = remaining forecast of the version.
+ * statuses: Order status groups that count as supply. ``None`` means the
+ * standard set: confirmed and completed orders.
+ * include_purchase_reqs: Whether purchase requisitions count as supply.
+ * forecast_version: Forecast version, or ``None`` for the latest.
+ * forecast_strategy: Forecast strategy that goes with the version.
+ */
+export type Assumptions = {
+    /**
+     * Demand Basis
+     */
+    demand_basis?: 'policy' | 'forecast';
+    /**
+     * Forecast Strategy
+     */
+    forecast_strategy?: string | null;
+    /**
+     * Forecast Version
+     */
+    forecast_version?: string | null;
+    /**
+     * Include Purchase Reqs
+     */
+    include_purchase_reqs?: boolean;
+    /**
+     * Statuses
+     */
+    statuses?: Array<string> | null;
+    /**
+     * Uom
+     */
+    uom?: 'u1' | 'u3';
+};
+
+/**
+ * ExploreCell
+ *
+ * One period of one row of the explore table.
+ */
+export type ExploreCell = {
+    /**
+     * Closing
+     */
+    closing: number;
+    /**
+     * Demand
+     */
+    demand: number;
+    /**
+     * Doh
+     */
+    doh: number | null;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Supply
+     */
+    supply: number;
+};
+
+/**
+ * ExploreGroup
+ *
+ * A group row of the explore table, with its items.
+ */
+export type ExploreGroup = {
+    /**
+     * Attention
+     */
+    attention: number;
+    /**
+     * Cells
+     */
+    cells: Array<ExploreCell>;
+    /**
+     * Items
+     */
+    items: Array<ExploreItem>;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ExploreItem
+ *
+ * An item row of the explore table.
+ */
+export type ExploreItem = {
+    /**
+     * Cells
+     */
+    cells: Array<ExploreCell>;
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Id
+     */
+    country_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Text
+     */
+    material_text: string;
+    /**
+     * Worst
+     */
+    worst: number;
+};
+
+/**
+ * ExploreQuery
+ *
+ * Everything in scope as a table.
+ */
+export type ExploreQuery = {
+    assumptions?: Assumptions;
+    /**
+     * Group By
+     */
+    group_by?: 'region' | 'sales_area' | 'country_cluster' | 'country' | 'affiliate_type' | 'therapy' | 'brand' | 'platform' | 'product' | 'segment';
+    /**
+     * Only Attention
+     */
+    only_attention?: boolean;
+    /**
+     * Period
+     */
+    period?: 'week' | 'month';
+    scope?: Scope;
+};
+
+/**
+ * ExploreView
+ *
+ * Everything in scope, grouped, one cell per period.
+ */
+export type ExploreView = {
+    /**
+     * Groups
+     */
+    groups: Array<ExploreGroup>;
+    /**
+     * Period
+     */
+    period: 'week' | 'month';
+    /**
+     * Periods
+     */
+    periods: Array<string>;
+    /**
+     * Total Items
+     */
+    total_items: number;
+};
+
+/**
+ * ExportQuery
+ *
+ * What to export: the scope, or one item with its what-if.
+ */
+export type ExportQuery = {
+    assumptions?: Assumptions;
+    /**
+     * Country Id
+     */
+    country_id?: string | null;
+    /**
+     * Material Id
+     */
+    material_id?: string | null;
+    scenario?: Scenario | null;
+    scope?: Scope;
+};
+
+/**
+ * Freshness
+ *
+ * How fresh the data behind the projection is.
+ */
+export type Freshness = {
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * Tables
+     */
+    tables: Array<TableFreshness>;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthStatus
  *
  * Liveness report for the running process.
@@ -18,6 +259,727 @@ export type HealthStatus = {
      * Version
      */
     version: string;
+};
+
+/**
+ * ItemHeader
+ *
+ * The item and its stock today.
+ */
+export type ItemHeader = {
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Id
+     */
+    country_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Text
+     */
+    material_text: string;
+    /**
+     * Stock
+     */
+    stock: {
+        [key: string]: number;
+    };
+    /**
+     * Stock Date
+     */
+    stock_date: string | null;
+    /**
+     * Unrestricted
+     */
+    unrestricted: number;
+};
+
+/**
+ * ItemQuery
+ *
+ * One country and material, optionally with a what-if.
+ */
+export type ItemQuery = {
+    assumptions?: Assumptions;
+    /**
+     * Country Id
+     */
+    country_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    scenario?: Scenario | null;
+    scope?: Scope;
+};
+
+/**
+ * ItemRef
+ *
+ * A country and material, with their names.
+ */
+export type ItemRef = {
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Id
+     */
+    country_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Text
+     */
+    material_text: string;
+};
+
+/**
+ * ItemView
+ *
+ * One item: live projection, what-if projection when asked for, and orders.
+ */
+export type ItemView = {
+    baseline: Projection;
+    header: ItemHeader;
+    /**
+     * Orders
+     */
+    orders: Array<OrderView>;
+    /**
+     * Purchase Reqs Counted
+     */
+    purchase_reqs_counted: boolean;
+    /**
+     * Weeks
+     */
+    weeks: Array<string>;
+    what_if: Projection | null;
+};
+
+/**
+ * OrderEdit
+ *
+ * A what-if change to one order: count it or not, or move its arrival.
+ */
+export type OrderEdit = {
+    /**
+     * Arrival Date
+     */
+    arrival_date?: string | null;
+    /**
+     * Include
+     */
+    include?: boolean | null;
+    /**
+     * Key
+     */
+    key: string;
+};
+
+/**
+ * OrderView
+ *
+ * One order of an item, on live data and in the what-if.
+ */
+export type OrderView = {
+    /**
+     * Arrival Date
+     */
+    arrival_date: string;
+    /**
+     * Batch Id
+     */
+    batch_id: string | null;
+    /**
+     * Counted
+     */
+    counted: boolean;
+    /**
+     * From Location
+     */
+    from_location: string | null;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Order Id
+     */
+    order_id: string;
+    /**
+     * Qty
+     */
+    qty: number;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Status Detail
+     */
+    status_detail: string;
+    /**
+     * Status Group
+     */
+    status_group: string;
+    /**
+     * What If Arrival Date
+     */
+    what_if_arrival_date: string;
+    /**
+     * What If Counted
+     */
+    what_if_counted: boolean;
+};
+
+/**
+ * Overview
+ *
+ * The worklist: how many items need attention, and which.
+ */
+export type Overview = {
+    /**
+     * Counts
+     */
+    counts: Array<number>;
+    /**
+     * Items
+     */
+    items: Array<OverviewItem>;
+    /**
+     * Latest Stock Date
+     */
+    latest_stock_date: string | null;
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * Today
+     */
+    today: string;
+    /**
+     * Total Items
+     */
+    total_items: number;
+    /**
+     * Weeks
+     */
+    weeks: Array<string>;
+};
+
+/**
+ * OverviewItem
+ *
+ * An item that needs attention, with its week-by-week status.
+ */
+export type OverviewItem = {
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Id
+     */
+    country_id: string;
+    /**
+     * Doh Now
+     */
+    doh_now: number | null;
+    /**
+     * First Week
+     */
+    first_week: number;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Material Text
+     */
+    material_text: string;
+    /**
+     * Max Doh
+     */
+    max_doh: number | null;
+    /**
+     * Min Doh
+     */
+    min_doh: number | null;
+    /**
+     * Strip
+     */
+    strip: Array<number>;
+    /**
+     * Worst
+     */
+    worst: number;
+};
+
+/**
+ * Projection
+ *
+ * A weekly projection of one item.
+ */
+export type Projection = {
+    /**
+     * Cells
+     */
+    cells: Array<WeekCell>;
+    summary: Summary;
+};
+
+/**
+ * ProjectionContext
+ *
+ * What the app shell needs before the first projection request.
+ */
+export type ProjectionContext = {
+    access: Access;
+    /**
+     * Data Source
+     */
+    data_source: 'demo' | 'databricks';
+    /**
+     * Dimensions
+     */
+    dimensions: {
+        [key: string]: Array<string>;
+    };
+    freshness: Freshness;
+    rules: RuleSet;
+    standard: StandardView;
+    /**
+     * Status Groups
+     */
+    status_groups: Array<StatusGroup>;
+    /**
+     * Today
+     */
+    today: string;
+    /**
+     * Versions
+     */
+    versions: Array<VersionOption>;
+};
+
+/**
+ * ProjectionQuery
+ *
+ * Scope and assumptions: what every projection request carries.
+ */
+export type ProjectionQuery = {
+    assumptions?: Assumptions;
+    scope?: Scope;
+};
+
+/**
+ * Reloaded
+ *
+ * Confirmation that cached data was dropped.
+ */
+export type Reloaded = {
+    /**
+     * Reloaded At
+     */
+    reloaded_at: string;
+};
+
+/**
+ * RuleSet
+ *
+ * The rules of the projection, so the frontend never repeats a number.
+ *
+ * Every value comes from rules.py.
+ */
+export type RuleSet = {
+    /**
+     * Above Weeks
+     */
+    above_weeks: number;
+    /**
+     * Below Weeks
+     */
+    below_weeks: number;
+    /**
+     * Critical Share
+     */
+    critical_share: number;
+    /**
+     * Critical Weeks
+     */
+    critical_weeks: number;
+    /**
+     * Default Weeks
+     */
+    default_weeks: number;
+    /**
+     * Horizon Choices
+     */
+    horizon_choices: Array<number>;
+    /**
+     * Manual Group
+     */
+    manual_group: string;
+    /**
+     * Max Demand Pct
+     */
+    max_demand_pct: number;
+    /**
+     * Min Demand Pct
+     */
+    min_demand_pct: number;
+    /**
+     * Refresh Minutes
+     */
+    refresh_minutes: number;
+    /**
+     * Stale Days
+     */
+    stale_days: number;
+    /**
+     * Stock Window Days
+     */
+    stock_window_days: number;
+    /**
+     * Stockout Demand Days
+     */
+    stockout_demand_days: number;
+    /**
+     * Uoms
+     */
+    uoms: Array<string>;
+};
+
+/**
+ * Scenario
+ *
+ * A planner's what-if. It lives in the browser session and is never stored.
+ *
+ * Attributes:
+ * demand_pct: Change of demand in percent, in every week.
+ * statuses: Order status groups that count as supply in the what-if,
+ * or ``None`` to keep the assumptions' set.
+ * orders: Changes to single orders.
+ * supply: Supply added (or, when negative, removed) by hand per week.
+ * demand: Demand typed for single weeks; replaces the calculated demand.
+ */
+export type Scenario = {
+    /**
+     * Demand
+     */
+    demand?: Array<WeekQuantity>;
+    /**
+     * Demand Pct
+     */
+    demand_pct?: number;
+    /**
+     * Orders
+     */
+    orders?: Array<OrderEdit>;
+    /**
+     * Statuses
+     */
+    statuses?: Array<string> | null;
+    /**
+     * Supply
+     */
+    supply?: Array<WeekQuantity>;
+};
+
+/**
+ * Scope
+ *
+ * Which items to look at, and how far ahead.
+ */
+export type Scope = {
+    /**
+     * Filters
+     */
+    filters?: {
+        [key: string]: Array<string>;
+    };
+    /**
+     * Weeks
+     */
+    weeks?: number;
+};
+
+/**
+ * SearchQuery
+ *
+ * Find items by country or material.
+ */
+export type SearchQuery = {
+    assumptions?: Assumptions;
+    scope?: Scope;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * StandardView
+ *
+ * The scope and assumptions the app opens on, every value stated.
+ *
+ * The frontend starts from this and compares against it, so it holds no
+ * defaults of its own.
+ */
+export type StandardView = {
+    /**
+     * Demand Basis
+     */
+    demand_basis: 'policy' | 'forecast';
+    /**
+     * Filters
+     */
+    filters: {
+        [key: string]: Array<string>;
+    };
+    /**
+     * Include Purchase Reqs
+     */
+    include_purchase_reqs: boolean;
+    /**
+     * Statuses
+     */
+    statuses: Array<string>;
+    /**
+     * Uom
+     */
+    uom: 'u1' | 'u3';
+    /**
+     * Weeks
+     */
+    weeks: number;
+};
+
+/**
+ * StatusGroup
+ *
+ * An order status group and whether it counts as supply by default.
+ */
+export type StatusGroup = {
+    /**
+     * Counted By Default
+     */
+    counted_by_default: boolean;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * Summary
+ *
+ * What a projection amounts to, in facts and in one sentence.
+ */
+export type Summary = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * First Week
+     */
+    first_week: number;
+    /**
+     * Headline
+     */
+    headline: string;
+    /**
+     * Max Doh
+     */
+    max_doh: number | null;
+    /**
+     * Min Closing
+     */
+    min_closing: number;
+    /**
+     * Min Closing Week
+     */
+    min_closing_week: number;
+    /**
+     * Min Doh
+     */
+    min_doh: number | null;
+    /**
+     * Next Supply Qty
+     */
+    next_supply_qty: number;
+    /**
+     * Next Supply Week
+     */
+    next_supply_week: number | null;
+    /**
+     * Stockout Weeks
+     */
+    stockout_weeks: number;
+    /**
+     * Weeks In Worst
+     */
+    weeks_in_worst: number;
+    /**
+     * Worst
+     */
+    worst: number;
+};
+
+/**
+ * TableFreshness
+ *
+ * When one source table was last refreshed.
+ */
+export type TableFreshness = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Last Altered
+     */
+    last_altered: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
+/**
+ * VersionOption
+ *
+ * A forecast version on offer.
+ */
+export type VersionOption = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Strategy
+     */
+    strategy: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
+ * WeekCell
+ *
+ * The projection of one item in one week.
+ *
+ * Attributes:
+ * closing: Projected closing stock, unrestricted.
+ * supply: Order supply counted, including supply added by hand.
+ * purchase_reqs: Purchase requisitions arriving in the week.
+ * not_counted: Orders arriving in the week that are not counted.
+ * demand: Demand consumed by the projection.
+ * doh: Days on hand.
+ * min_doh: Policy minimum in days.
+ * max_doh: Policy maximum in days.
+ * pol_min: Policy minimum as a quantity.
+ * pol_max: Policy maximum as a quantity.
+ * status: Alert code, 0 (none) to 4 (stockout).
+ */
+export type WeekCell = {
+    /**
+     * Closing
+     */
+    closing: number;
+    /**
+     * Demand
+     */
+    demand: number;
+    /**
+     * Doh
+     */
+    doh: number | null;
+    /**
+     * Max Doh
+     */
+    max_doh: number | null;
+    /**
+     * Min Doh
+     */
+    min_doh: number | null;
+    /**
+     * Not Counted
+     */
+    not_counted: number;
+    /**
+     * Pol Max
+     */
+    pol_max: number | null;
+    /**
+     * Pol Min
+     */
+    pol_min: number | null;
+    /**
+     * Purchase Reqs
+     */
+    purchase_reqs: number;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Supply
+     */
+    supply: number;
+};
+
+/**
+ * WeekQuantity
+ *
+ * A quantity in one week, identified by any day of that week.
+ */
+export type WeekQuantity = {
+    /**
+     * Qty
+     */
+    qty: number;
+    /**
+     * Week
+     */
+    week: string;
 };
 
 export type GetHealthData = {
@@ -35,3 +997,162 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type GetProjectionContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/context';
+};
+
+export type GetProjectionContextResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectionContext;
+};
+
+export type GetProjectionContextResponse = GetProjectionContextResponses[keyof GetProjectionContextResponses];
+
+export type ReadExploreData = {
+    body: ExploreQuery;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/explore';
+};
+
+export type ReadExploreErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadExploreError = ReadExploreErrors[keyof ReadExploreErrors];
+
+export type ReadExploreResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExploreView;
+};
+
+export type ReadExploreResponse = ReadExploreResponses[keyof ReadExploreResponses];
+
+export type ExportProjectionData = {
+    body: ExportQuery;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/export';
+};
+
+export type ExportProjectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportProjectionError = ExportProjectionErrors[keyof ExportProjectionErrors];
+
+export type ExportProjectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type ExportProjectionResponse = ExportProjectionResponses[keyof ExportProjectionResponses];
+
+export type ReadItemData = {
+    body: ItemQuery;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/item';
+};
+
+export type ReadItemErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadItemError = ReadItemErrors[keyof ReadItemErrors];
+
+export type ReadItemResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemView;
+};
+
+export type ReadItemResponse = ReadItemResponses[keyof ReadItemResponses];
+
+export type ReadOverviewData = {
+    body: ProjectionQuery;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/overview';
+};
+
+export type ReadOverviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadOverviewError = ReadOverviewErrors[keyof ReadOverviewErrors];
+
+export type ReadOverviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: Overview;
+};
+
+export type ReadOverviewResponse = ReadOverviewResponses[keyof ReadOverviewResponses];
+
+export type ReloadDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/reload';
+};
+
+export type ReloadDataResponses = {
+    /**
+     * Successful Response
+     */
+    200: Reloaded;
+};
+
+export type ReloadDataResponse = ReloadDataResponses[keyof ReloadDataResponses];
+
+export type SearchItemsData = {
+    body: SearchQuery;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projection/search';
+};
+
+export type SearchItemsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SearchItemsError = SearchItemsErrors[keyof SearchItemsErrors];
+
+export type SearchItemsResponses = {
+    /**
+     * Response Search Items
+     *
+     * Successful Response
+     */
+    200: Array<ItemRef>;
+};
+
+export type SearchItemsResponse = SearchItemsResponses[keyof SearchItemsResponses];

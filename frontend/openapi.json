@@ -1,6 +1,389 @@
 {
   "components": {
     "schemas": {
+      "Access": {
+        "description": "Who the caller is and what they may see.",
+        "properties": {
+          "countries": {
+            "title": "Countries",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "querying_as": {
+            "enum": [
+              "user",
+              "service principal",
+              "demo"
+            ],
+            "title": "Querying As",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "countries",
+          "source",
+          "querying_as"
+        ],
+        "title": "Access",
+        "type": "object"
+      },
+      "Assumptions": {
+        "description": "How the projection is calculated. Every field has the standard value as default.\n\nAttributes:\n    uom: Unit of measure of all quantities.\n    demand_basis: ``policy`` = effective daily demand times the days left\n        in each period; ``forecast`` = remaining forecast of the version.\n    statuses: Order status groups that count as supply. ``None`` means the\n        standard set: confirmed and completed orders.\n    include_purchase_reqs: Whether purchase requisitions count as supply.\n    forecast_version: Forecast version, or ``None`` for the latest.\n    forecast_strategy: Forecast strategy that goes with the version.",
+        "properties": {
+          "demand_basis": {
+            "default": "policy",
+            "enum": [
+              "policy",
+              "forecast"
+            ],
+            "title": "Demand Basis",
+            "type": "string"
+          },
+          "forecast_strategy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Strategy"
+          },
+          "forecast_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Version"
+          },
+          "include_purchase_reqs": {
+            "default": true,
+            "title": "Include Purchase Reqs",
+            "type": "boolean"
+          },
+          "statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuses"
+          },
+          "uom": {
+            "default": "u1",
+            "enum": [
+              "u1",
+              "u3"
+            ],
+            "title": "Uom",
+            "type": "string"
+          }
+        },
+        "title": "Assumptions",
+        "type": "object"
+      },
+      "ExploreCell": {
+        "description": "One period of one row of the explore table.",
+        "properties": {
+          "closing": {
+            "title": "Closing",
+            "type": "number"
+          },
+          "demand": {
+            "title": "Demand",
+            "type": "number"
+          },
+          "doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doh"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "supply": {
+            "title": "Supply",
+            "type": "number"
+          }
+        },
+        "required": [
+          "closing",
+          "doh",
+          "supply",
+          "demand",
+          "status"
+        ],
+        "title": "ExploreCell",
+        "type": "object"
+      },
+      "ExploreGroup": {
+        "description": "A group row of the explore table, with its items.",
+        "properties": {
+          "attention": {
+            "title": "Attention",
+            "type": "integer"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "attention",
+          "cells",
+          "items"
+        ],
+        "title": "ExploreGroup",
+        "type": "object"
+      },
+      "ExploreItem": {
+        "description": "An item row of the explore table.",
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_id": {
+            "title": "Country Id",
+            "type": "string"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "material_text": {
+            "title": "Material Text",
+            "type": "string"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country_id",
+          "material_id",
+          "country",
+          "material_text",
+          "worst",
+          "cells"
+        ],
+        "title": "ExploreItem",
+        "type": "object"
+      },
+      "ExploreQuery": {
+        "description": "Everything in scope as a table.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "group_by": {
+            "default": "country",
+            "enum": [
+              "region",
+              "sales_area",
+              "country_cluster",
+              "country",
+              "affiliate_type",
+              "therapy",
+              "brand",
+              "platform",
+              "product",
+              "segment"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "only_attention": {
+            "default": false,
+            "title": "Only Attention",
+            "type": "boolean"
+          },
+          "period": {
+            "default": "month",
+            "enum": [
+              "week",
+              "month"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "title": "ExploreQuery",
+        "type": "object"
+      },
+      "ExploreView": {
+        "description": "Everything in scope, grouped, one cell per period.",
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "week",
+              "month"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "periods",
+          "total_items",
+          "groups"
+        ],
+        "title": "ExploreView",
+        "type": "object"
+      },
+      "ExportQuery": {
+        "description": "What to export: the scope, or one item with its what-if.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "country_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Id"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "title": "ExportQuery",
+        "type": "object"
+      },
+      "Freshness": {
+        "description": "How fresh the data behind the projection is.",
+        "properties": {
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/TableFreshness"
+            },
+            "title": "Tables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "read_at",
+          "tables"
+        ],
+        "title": "Freshness",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
       "HealthStatus": {
         "description": "Liveness report for the running process.",
         "properties": {
@@ -19,6 +402,1150 @@
           "version"
         ],
         "title": "HealthStatus",
+        "type": "object"
+      },
+      "ItemHeader": {
+        "description": "The item and its stock today.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_id": {
+            "title": "Country Id",
+            "type": "string"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "material_text": {
+            "title": "Material Text",
+            "type": "string"
+          },
+          "stock": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Stock",
+            "type": "object"
+          },
+          "stock_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Date"
+          },
+          "unrestricted": {
+            "title": "Unrestricted",
+            "type": "number"
+          }
+        },
+        "required": [
+          "country_id",
+          "material_id",
+          "country",
+          "material_text",
+          "unrestricted",
+          "stock_date",
+          "stock"
+        ],
+        "title": "ItemHeader",
+        "type": "object"
+      },
+      "ItemQuery": {
+        "description": "One country and material, optionally with a what-if.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "country_id": {
+            "title": "Country Id",
+            "type": "string"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scenario"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "country_id",
+          "material_id"
+        ],
+        "title": "ItemQuery",
+        "type": "object"
+      },
+      "ItemRef": {
+        "description": "A country and material, with their names.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_id": {
+            "title": "Country Id",
+            "type": "string"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "material_text": {
+            "title": "Material Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_id",
+          "material_id",
+          "country",
+          "material_text"
+        ],
+        "title": "ItemRef",
+        "type": "object"
+      },
+      "ItemView": {
+        "description": "One item: live projection, what-if projection when asked for, and orders.",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "header": {
+            "$ref": "#/components/schemas/ItemHeader"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderView"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "purchase_reqs_counted": {
+            "title": "Purchase Reqs Counted",
+            "type": "boolean"
+          },
+          "weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Weeks",
+            "type": "array"
+          },
+          "what_if": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "header",
+          "weeks",
+          "purchase_reqs_counted",
+          "baseline",
+          "what_if",
+          "orders"
+        ],
+        "title": "ItemView",
+        "type": "object"
+      },
+      "OrderEdit": {
+        "description": "A what-if change to one order: count it or not, or move its arrival.",
+        "properties": {
+          "arrival_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Date"
+          },
+          "include": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "OrderEdit",
+        "type": "object"
+      },
+      "OrderView": {
+        "description": "One order of an item, on live data and in the what-if.",
+        "properties": {
+          "arrival_date": {
+            "format": "date",
+            "title": "Arrival Date",
+            "type": "string"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "from_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Location"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "number"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status_detail": {
+            "title": "Status Detail",
+            "type": "string"
+          },
+          "status_group": {
+            "title": "Status Group",
+            "type": "string"
+          },
+          "what_if_arrival_date": {
+            "format": "date",
+            "title": "What If Arrival Date",
+            "type": "string"
+          },
+          "what_if_counted": {
+            "title": "What If Counted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "order_id",
+          "status_group",
+          "status_detail",
+          "from_location",
+          "batch_id",
+          "qty",
+          "arrival_date",
+          "counted",
+          "reason",
+          "what_if_arrival_date",
+          "what_if_counted"
+        ],
+        "title": "OrderView",
+        "type": "object"
+      },
+      "Overview": {
+        "description": "The worklist: how many items need attention, and which.",
+        "properties": {
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "latest_stock_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Stock Date"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "read_at",
+          "weeks",
+          "total_items",
+          "counts",
+          "latest_stock_date",
+          "items"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "OverviewItem": {
+        "description": "An item that needs attention, with its week-by-week status.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_id": {
+            "title": "Country Id",
+            "type": "string"
+          },
+          "doh_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doh Now"
+          },
+          "first_week": {
+            "title": "First Week",
+            "type": "integer"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "material_text": {
+            "title": "Material Text",
+            "type": "string"
+          },
+          "max_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Doh"
+          },
+          "min_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Doh"
+          },
+          "strip": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Strip",
+            "type": "array"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country_id",
+          "material_id",
+          "country",
+          "material_text",
+          "worst",
+          "first_week",
+          "strip",
+          "doh_now",
+          "min_doh",
+          "max_doh"
+        ],
+        "title": "OverviewItem",
+        "type": "object"
+      },
+      "Projection": {
+        "description": "A weekly projection of one item.",
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        },
+        "required": [
+          "cells",
+          "summary"
+        ],
+        "title": "Projection",
+        "type": "object"
+      },
+      "ProjectionContext": {
+        "description": "What the app shell needs before the first projection request.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "data_source": {
+            "enum": [
+              "demo",
+              "databricks"
+            ],
+            "title": "Data Source",
+            "type": "string"
+          },
+          "dimensions": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "region",
+                "sales_area",
+                "country_cluster",
+                "country",
+                "affiliate_type",
+                "therapy",
+                "brand",
+                "platform",
+                "product",
+                "segment"
+              ]
+            },
+            "title": "Dimensions",
+            "type": "object"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/RuleSet"
+          },
+          "standard": {
+            "$ref": "#/components/schemas/StandardView"
+          },
+          "status_groups": {
+            "items": {
+              "$ref": "#/components/schemas/StatusGroup"
+            },
+            "title": "Status Groups",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOption"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_source",
+          "today",
+          "rules",
+          "access",
+          "status_groups",
+          "versions",
+          "dimensions",
+          "standard",
+          "freshness"
+        ],
+        "title": "ProjectionContext",
+        "type": "object"
+      },
+      "ProjectionQuery": {
+        "description": "Scope and assumptions: what every projection request carries.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "title": "ProjectionQuery",
+        "type": "object"
+      },
+      "Reloaded": {
+        "description": "Confirmation that cached data was dropped.",
+        "properties": {
+          "reloaded_at": {
+            "format": "date-time",
+            "title": "Reloaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reloaded_at"
+        ],
+        "title": "Reloaded",
+        "type": "object"
+      },
+      "RuleSet": {
+        "description": "The rules of the projection, so the frontend never repeats a number.\n\nEvery value comes from rules.py.",
+        "properties": {
+          "above_weeks": {
+            "title": "Above Weeks",
+            "type": "integer"
+          },
+          "below_weeks": {
+            "title": "Below Weeks",
+            "type": "integer"
+          },
+          "critical_share": {
+            "title": "Critical Share",
+            "type": "number"
+          },
+          "critical_weeks": {
+            "title": "Critical Weeks",
+            "type": "integer"
+          },
+          "default_weeks": {
+            "title": "Default Weeks",
+            "type": "integer"
+          },
+          "horizon_choices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Horizon Choices",
+            "type": "array"
+          },
+          "manual_group": {
+            "title": "Manual Group",
+            "type": "string"
+          },
+          "max_demand_pct": {
+            "title": "Max Demand Pct",
+            "type": "number"
+          },
+          "min_demand_pct": {
+            "title": "Min Demand Pct",
+            "type": "number"
+          },
+          "refresh_minutes": {
+            "title": "Refresh Minutes",
+            "type": "integer"
+          },
+          "stale_days": {
+            "title": "Stale Days",
+            "type": "integer"
+          },
+          "stock_window_days": {
+            "title": "Stock Window Days",
+            "type": "integer"
+          },
+          "stockout_demand_days": {
+            "title": "Stockout Demand Days",
+            "type": "number"
+          },
+          "uoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uoms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stale_days",
+          "stock_window_days",
+          "stockout_demand_days",
+          "critical_share",
+          "critical_weeks",
+          "below_weeks",
+          "above_weeks",
+          "default_weeks",
+          "horizon_choices",
+          "min_demand_pct",
+          "max_demand_pct",
+          "uoms",
+          "refresh_minutes",
+          "manual_group"
+        ],
+        "title": "RuleSet",
+        "type": "object"
+      },
+      "Scenario": {
+        "description": "A planner's what-if. It lives in the browser session and is never stored.\n\nAttributes:\n    demand_pct: Change of demand in percent, in every week.\n    statuses: Order status groups that count as supply in the what-if,\n        or ``None`` to keep the assumptions' set.\n    orders: Changes to single orders.\n    supply: Supply added (or, when negative, removed) by hand per week.\n    demand: Demand typed for single weeks; replaces the calculated demand.",
+        "properties": {
+          "demand": {
+            "items": {
+              "$ref": "#/components/schemas/WeekQuantity"
+            },
+            "title": "Demand",
+            "type": "array"
+          },
+          "demand_pct": {
+            "default": 0.0,
+            "maximum": 500.0,
+            "minimum": -100.0,
+            "title": "Demand Pct",
+            "type": "number"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEdit"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuses"
+          },
+          "supply": {
+            "items": {
+              "$ref": "#/components/schemas/WeekQuantity"
+            },
+            "title": "Supply",
+            "type": "array"
+          }
+        },
+        "title": "Scenario",
+        "type": "object"
+      },
+      "Scope": {
+        "description": "Which items to look at, and how far ahead.",
+        "properties": {
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "region",
+                "sales_area",
+                "country_cluster",
+                "country",
+                "affiliate_type",
+                "therapy",
+                "brand",
+                "platform",
+                "product",
+                "segment"
+              ]
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "weeks": {
+            "default": 26,
+            "maximum": 104.0,
+            "minimum": 4.0,
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "title": "Scope",
+        "type": "object"
+      },
+      "SearchQuery": {
+        "description": "Find items by country or material.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "text": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SearchQuery",
+        "type": "object"
+      },
+      "StandardView": {
+        "description": "The scope and assumptions the app opens on, every value stated.\n\nThe frontend starts from this and compares against it, so it holds no\ndefaults of its own.",
+        "properties": {
+          "demand_basis": {
+            "enum": [
+              "policy",
+              "forecast"
+            ],
+            "title": "Demand Basis",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "region",
+                "sales_area",
+                "country_cluster",
+                "country",
+                "affiliate_type",
+                "therapy",
+                "brand",
+                "platform",
+                "product",
+                "segment"
+              ]
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "include_purchase_reqs": {
+            "title": "Include Purchase Reqs",
+            "type": "boolean"
+          },
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "uom": {
+            "enum": [
+              "u1",
+              "u3"
+            ],
+            "title": "Uom",
+            "type": "string"
+          },
+          "weeks": {
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filters",
+          "weeks",
+          "uom",
+          "demand_basis",
+          "statuses",
+          "include_purchase_reqs"
+        ],
+        "title": "StandardView",
+        "type": "object"
+      },
+      "StatusGroup": {
+        "description": "An order status group and whether it counts as supply by default.",
+        "properties": {
+          "counted_by_default": {
+            "title": "Counted By Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "counted_by_default"
+        ],
+        "title": "StatusGroup",
+        "type": "object"
+      },
+      "Summary": {
+        "description": "What a projection amounts to, in facts and in one sentence.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "first_week": {
+            "title": "First Week",
+            "type": "integer"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "max_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Doh"
+          },
+          "min_closing": {
+            "title": "Min Closing",
+            "type": "number"
+          },
+          "min_closing_week": {
+            "title": "Min Closing Week",
+            "type": "integer"
+          },
+          "min_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Doh"
+          },
+          "next_supply_qty": {
+            "title": "Next Supply Qty",
+            "type": "number"
+          },
+          "next_supply_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Supply Week"
+          },
+          "stockout_weeks": {
+            "title": "Stockout Weeks",
+            "type": "integer"
+          },
+          "weeks_in_worst": {
+            "title": "Weeks In Worst",
+            "type": "integer"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "worst",
+          "first_week",
+          "weeks_in_worst",
+          "stockout_weeks",
+          "min_closing",
+          "min_closing_week",
+          "min_doh",
+          "max_doh",
+          "next_supply_week",
+          "next_supply_qty",
+          "headline",
+          "detail"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
+      "TableFreshness": {
+        "description": "When one source table was last refreshed.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_altered": {
+            "format": "date-time",
+            "title": "Last Altered",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "last_altered"
+        ],
+        "title": "TableFreshness",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionOption": {
+        "description": "A forecast version on offer.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "strategy",
+          "label"
+        ],
+        "title": "VersionOption",
+        "type": "object"
+      },
+      "WeekCell": {
+        "description": "The projection of one item in one week.\n\nAttributes:\n    closing: Projected closing stock, unrestricted.\n    supply: Order supply counted, including supply added by hand.\n    purchase_reqs: Purchase requisitions arriving in the week.\n    not_counted: Orders arriving in the week that are not counted.\n    demand: Demand consumed by the projection.\n    doh: Days on hand.\n    min_doh: Policy minimum in days.\n    max_doh: Policy maximum in days.\n    pol_min: Policy minimum as a quantity.\n    pol_max: Policy maximum as a quantity.\n    status: Alert code, 0 (none) to 4 (stockout).",
+        "properties": {
+          "closing": {
+            "title": "Closing",
+            "type": "number"
+          },
+          "demand": {
+            "title": "Demand",
+            "type": "number"
+          },
+          "doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doh"
+          },
+          "max_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Doh"
+          },
+          "min_doh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Doh"
+          },
+          "not_counted": {
+            "title": "Not Counted",
+            "type": "number"
+          },
+          "pol_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pol Max"
+          },
+          "pol_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pol Min"
+          },
+          "purchase_reqs": {
+            "title": "Purchase Reqs",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "supply": {
+            "title": "Supply",
+            "type": "number"
+          }
+        },
+        "required": [
+          "closing",
+          "supply",
+          "purchase_reqs",
+          "not_counted",
+          "demand",
+          "doh",
+          "min_doh",
+          "max_doh",
+          "pol_min",
+          "pol_max",
+          "status"
+        ],
+        "title": "WeekCell",
+        "type": "object"
+      },
+      "WeekQuantity": {
+        "description": "A quantity in one week, identified by any day of that week.",
+        "properties": {
+          "qty": {
+            "title": "Qty",
+            "type": "number"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "qty"
+        ],
+        "title": "WeekQuantity",
         "type": "object"
       }
     }
@@ -48,6 +1575,265 @@
         "summary": "Get Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/projection/context": {
+      "get": {
+        "description": "Return who is asking, what they may see, the rules and the filter options.",
+        "operationId": "get_projection_context",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Projection Context",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/explore": {
+      "post": {
+        "description": "Return every item in scope as a table, by week or by month.",
+        "operationId": "read_explore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExploreQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Explore",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/export": {
+      "post": {
+        "description": "Return the scope, or one item with its what-if, as an Excel workbook.",
+        "operationId": "export_projection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Projection",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/item": {
+      "post": {
+        "description": "Return one item's projection, with a what-if when one is sent along.",
+        "operationId": "read_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Item",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/overview": {
+      "post": {
+        "description": "Return the items in scope that need attention, most urgent first.",
+        "operationId": "read_overview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectionQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Overview",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/reload": {
+      "post": {
+        "description": "Drop cached data, so the next request re-reads the gold layer.",
+        "operationId": "reload_data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reloaded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reload Data",
+        "tags": [
+          "projection"
+        ]
+      }
+    },
+    "/api/v1/projection/search": {
+      "post": {
+        "description": "Find items by country, material description or material number.",
+        "operationId": "search_items",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ItemRef"
+                  },
+                  "title": "Response Search Items",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Items",
+        "tags": [
+          "projection"
         ]
       }
     }

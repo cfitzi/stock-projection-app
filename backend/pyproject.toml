@@ -6,7 +6,10 @@ version = "0.1.0"
 description = "FastAPI backend: JSON API under /api, plus the built React bundle in production."
 requires-python = ">=3.14"
 dependencies = [
+    "databricks-sdk>=0.30",
+    "databricks-sql-connector>=4.2.6",
     "fastapi>=0.115",
+    "openpyxl>=3.1",
     "pydantic-settings>=2.6",
     "uvicorn[standard]>=0.32",
 ]
@@ -22,6 +25,7 @@ dev = [
     "xenon>=0.9",
     "pip-audit>=2.7",
     "import-linter>=2",
+    "types-openpyxl>=3.1.5.20261122",
 ]
 
 [build-system]

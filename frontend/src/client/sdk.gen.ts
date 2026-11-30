@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
+import type { ExportProjectionData, ExportProjectionErrors, ExportProjectionResponses, GetHealthData, GetHealthResponses, GetProjectionContextData, GetProjectionContextResponses, ReadExploreData, ReadExploreErrors, ReadExploreResponses, ReadItemData, ReadItemErrors, ReadItemResponses, ReadOverviewData, ReadOverviewErrors, ReadOverviewResponses, ReloadDataData, ReloadDataResponses, SearchItemsData, SearchItemsErrors, SearchItemsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -24,3 +24,87 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Report that the process is serving requests, and which build it is.
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Get Projection Context
+ *
+ * Return who is asking, what they may see, the rules and the filter options.
+ */
+export const getProjectionContext = <ThrowOnError extends boolean = false>(options?: Options<GetProjectionContextData, ThrowOnError>): RequestResult<GetProjectionContextResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetProjectionContextResponses, unknown, ThrowOnError>({ url: '/api/v1/projection/context', ...options });
+
+/**
+ * Read Explore
+ *
+ * Return every item in scope as a table, by week or by month.
+ */
+export const readExplore = <ThrowOnError extends boolean = false>(options: Options<ReadExploreData, ThrowOnError>): RequestResult<ReadExploreResponses, ReadExploreErrors, ThrowOnError> => (options.client ?? client).post<ReadExploreResponses, ReadExploreErrors, ThrowOnError>({
+    url: '/api/v1/projection/explore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Export Projection
+ *
+ * Return the scope, or one item with its what-if, as an Excel workbook.
+ */
+export const exportProjection = <ThrowOnError extends boolean = false>(options: Options<ExportProjectionData, ThrowOnError>): RequestResult<ExportProjectionResponses, ExportProjectionErrors, ThrowOnError> => (options.client ?? client).post<ExportProjectionResponses, ExportProjectionErrors, ThrowOnError>({
+    url: '/api/v1/projection/export',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read Item
+ *
+ * Return one item's projection, with a what-if when one is sent along.
+ */
+export const readItem = <ThrowOnError extends boolean = false>(options: Options<ReadItemData, ThrowOnError>): RequestResult<ReadItemResponses, ReadItemErrors, ThrowOnError> => (options.client ?? client).post<ReadItemResponses, ReadItemErrors, ThrowOnError>({
+    url: '/api/v1/projection/item',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read Overview
+ *
+ * Return the items in scope that need attention, most urgent first.
+ */
+export const readOverview = <ThrowOnError extends boolean = false>(options: Options<ReadOverviewData, ThrowOnError>): RequestResult<ReadOverviewResponses, ReadOverviewErrors, ThrowOnError> => (options.client ?? client).post<ReadOverviewResponses, ReadOverviewErrors, ThrowOnError>({
+    url: '/api/v1/projection/overview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reload Data
+ *
+ * Drop cached data, so the next request re-reads the gold layer.
+ */
+export const reloadData = <ThrowOnError extends boolean = false>(options?: Options<ReloadDataData, ThrowOnError>): RequestResult<ReloadDataResponses, unknown, ThrowOnError> => (options?.client ?? client).post<ReloadDataResponses, unknown, ThrowOnError>({ url: '/api/v1/projection/reload', ...options });
+
+/**
+ * Search Items
+ *
+ * Find items by country, material description or material number.
+ */
+export const searchItems = <ThrowOnError extends boolean = false>(options: Options<SearchItemsData, ThrowOnError>): RequestResult<SearchItemsResponses, SearchItemsErrors, ThrowOnError> => (options.client ?? client).post<SearchItemsResponses, SearchItemsErrors, ThrowOnError>({
+    url: '/api/v1/projection/search',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

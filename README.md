@@ -1,8 +1,16 @@
-# App
+# Stock Projection
 
-A small web application: React frontend, FastAPI backend, deployed as a Databricks App.
+Projects finished-goods stock per country and material from the gold layer, shows what needs attention first, and lets a planner try a what-if next to live data. React frontend, FastAPI backend, deployed as a Databricks App.
 
-This repository is a copy of the [React and FastAPI skeleton](https://github.com/cfitzi/react-fastapi-skeleton) with a Databricks Apps deployment added. How it is deployed, and what has not been verified yet, is in [docs/adr/0003-databricks-apps.md](docs/adr/0003-databricks-apps.md).
+It rebuilds the Streamlit stock projection simulator with the same queries and rules and a calmer interface. What was built, what differs and what has not been verified against Databricks is in [docs/adr/0004-stock-projection-app.md](docs/adr/0004-stock-projection-app.md).
+
+Three screens:
+
+- **Needs attention.** The items in scope that carry an alert, most urgent first, each with a week-by-week strip.
+- **One item.** A sentence saying what the projection amounts to, stock against its policy range, the orders behind it, and a what-if: change demand, which orders count, when they arrive, or type new figures straight into the table.
+- **Explore all.** Everything in scope as one table, one figure at a time.
+
+This repository is a copy of the [React and FastAPI skeleton](https://github.com/cfitzi/react-fastapi-skeleton) with a Databricks Apps deployment added. How it is deployed is in [docs/adr/0003-databricks-apps.md](docs/adr/0003-databricks-apps.md).
 
 The reasoning behind the structure is in [docs/adr/0001-initial-architecture.md](docs/adr/0001-initial-architecture.md). Read that before changing the layout. How the structure is enforced, for people and for coding agents, is in [docs/adr/0002-agent-guardrails.md](docs/adr/0002-agent-guardrails.md). Coding agents start at [AGENTS.md](AGENTS.md).
 
@@ -21,6 +29,8 @@ scripts/dev.sh
 ```
 
 Open <http://localhost:5173>. The API reloads on save and the UI hot-reloads. Interactive API docs are at <http://localhost:8000/api/docs>.
+
+Without a warehouse configured the app shows generated demo data, and says so on every screen. Nothing on your machine talks to Databricks.
 
 To run the production image instead:
 
@@ -58,9 +68,10 @@ Set `SKIP_AUDIT=1` to skip the dependency audits when working offline.
 │   │   ├── spa.py               serves the built frontend in production
 │   │   ├── core/                config and code every feature may use
 │   │   └── features/
-│   │       └── health/          one folder per feature
-│   │           ├── router.py    HTTP endpoints
-│   │           └── schemas.py   request and response models
+│   │       ├── health/          one folder per feature
+│   │       │   ├── router.py    HTTP endpoints
+│   │       │   └── schemas.py   request and response models
+│   │       └── projection/      the stock projection: rules, queries, engine, routes
 │   ├── tests/                   mirrors src/app
 │   ├── scripts/                 export_openapi.py
 │   ├── pyproject.toml           dependencies and every backend gate threshold
@@ -69,8 +80,13 @@ Set `SKIP_AUDIT=1` to skip the dependency audits when working offline.
 │   ├── src/
 │   │   ├── main.tsx             DOM bootstrap
 │   │   ├── app/                 composition root
-│   │   ├── features/
-│   │   │   └── health/          one folder per feature, tests beside the code
+│   │   ├── features/            one folder per feature, tests beside the code
+│   │   │   ├── shell/           top bar, scope, assumptions, data freshness
+│   │   │   ├── attention/       what needs attention
+│   │   │   ├── item/            one item and its what-if
+│   │   │   ├── explore/         everything in scope
+│   │   │   └── health/
+│   │   ├── lib/, components/, hooks/   shared by the features
 │   │   ├── client/              GENERATED API client: do not edit
 │   │   └── testing/             test setup
 │   ├── openapi.json             GENERATED API schema
@@ -130,5 +146,20 @@ The backend reads `APP_*` environment variables once at startup. A static direct
 |---|---|---|
 | `APP_VERSION` | `0.0.0-dev` | Build identifier, reported by `/api/v1/health`. On Databricks it is the commit id in the deploy tree's `VERSION` file; in the image it is the `APP_VERSION` build argument. |
 | `APP_STATIC_DIR` | unset | Directory of the built frontend. Set on Databricks and in the image; unset locally, where Vite serves the UI. |
+| `APP_WAREHOUSE_ID` | unset | The Databricks SQL warehouse the gold layer is read through. Set in `backend/app.yaml` for Databricks. Unset, the app serves demo data. |
 
 The frontend has no configuration: it calls the API on its own origin.
+
+## The rules of the projection
+
+Every business value is set once, in `backend/src/app/features/projection/rules.py`: the finished-goods scope, the stock window, which order statuses count as supply, the alert thresholds, the standard view, how long data is cached. The queries, the engine and the API read them from there, and the frontend receives them from `/api/v1/projection/context` instead of keeping its own copy. To change a rule, change that file.
+
+## On Databricks
+
+Besides the setup in [ADR-0003](docs/adr/0003-databricks-apps.md), the app needs:
+
+- the `sql` user-authorization scope, so queries run as the signed-in user and row-level security applies;
+- a service principal that may use the warehouse and read the gold tables, as the fallback;
+- the warehouse id in `backend/app.yaml`.
+
+Keep this repository on its own private remote. The `upstream` remote is the skeleton, and its push URL is disabled on purpose.

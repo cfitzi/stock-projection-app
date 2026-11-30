@@ -82,11 +82,14 @@ BACKEND_PAIR: dict[str, Edit] = {
 IMPORT_SEED_B = 'import { b } from "@/features/seed-b/b";\n'
 THRESHOLD = replace("COVERAGE_THRESHOLD_PERCENT = 85", "COVERAGE_THRESHOLD_PERCENT = 50")
 BLOCK = "\n```bash\nscripts/seed-missing-command.sh\n```\n"
-# The gate seeds need "the ADR that holds the lock" and "the next ADR". Both are
-# read from the lock, so the suite keeps working as real ADRs are added.
+# The gate seeds need "the ADR that holds the lock" and "the next ADR". The
+# first is read from the lock. The second is the number after the newest ADR
+# in docs/adr, not after the lock: an ADR that changes no gate is never
+# recorded in the lock, and a seed must not reuse its number (ADR-0004).
 LOCKED_ADR = int(json.loads((ROOT / "docs/adr/gates.lock").read_text())["history"][-1]["adr"][:4])
+NEWEST_ADR = max(int(path.name[:4]) for path in (ROOT / "docs/adr").glob("[0-9][0-9][0-9][0-9]-*.md"))
 HELD = f"{LOCKED_ADR:04d}"
-NEXT = f"{LOCKED_ADR + 1:04d}"
+NEXT = f"{NEWEST_ADR + 1:04d}"
 SEED_ADR = f"docs/adr/{NEXT}-seed.md"
 
 

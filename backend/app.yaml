@@ -11,6 +11,12 @@ env:
   # Production needs no linters or test tools.
   - name: 'UV_NO_DEV'
     value: '1'
+  # The SQL warehouse the gold layer is read through: the one the Streamlit
+  # stock projection simulator used. Without this variable the app shows demo
+  # data. To take it from an app resource instead, replace `value` with
+  # `valueFrom: '<resource key>'`. See docs/adr/0004-stock-projection-app.md.
+  - name: 'APP_WAREHOUSE_ID'
+    value: 'ee4ea425e7d44e56'
 health_check:
   path: '/api/v1/health'
   timeout_seconds: 60

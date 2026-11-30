@@ -8,6 +8,10 @@
     {
       "adr": "0003-databricks-apps.md",
       "fingerprint": "1e4b407d4497ecc7b7e753e668e91fd130b719435a52413ba12671352c2c4e8f"
+    },
+    {
+      "adr": "0004-stock-projection-app.md",
+      "fingerprint": "e79607f261ce8dd2ba6862791d592f251ce6aef98690f94b1f25aa877e7576bc"
     }
   ],
   "files": {
@@ -19,7 +23,7 @@
     "scripts/gates-lock.sh": "f4d106a3db8ca18db65557ae0d7b79292ff51132e19a4f50b98abcdad4df2c24",
     "scripts/checks/docs.py": "f26d91146e5bc6342384c01b448cfa23a98edd92b70e3c402ef6ce65707247c8",
     "scripts/checks/gates.py": "e1030f59d9ab82c9f6099f35eae88f03f79c02002c6cef2099f0abd470e9385a",
-    "scripts/checks/seeded_violations.py": "e5dfbd2c483e37d0abb232d3bacc0e1a8f2c7d8bc1fc44669db2ef3112ba7361",
+    "scripts/checks/seeded_violations.py": "6bc40851c953c8da1d82f76ddfeeba6854e76c2b02f86326afe7199d86591ee9",
     "scripts/checks/structure.py": "5e38e1c32bcaa0a6707bb76c168390394086ace9c7b4a90a748682415f64488c",
     "backend/pyproject.toml": "344c185f81777abfbf30af888c4d0e0dc2910dbcddab5acd4ea9ca6e24231105",
     "frontend/eslint.config.js": "fdc4a0f4dd45d59d90b602742148b63cb2b14faf5f3c2d2d451d24de1f6c9c62",

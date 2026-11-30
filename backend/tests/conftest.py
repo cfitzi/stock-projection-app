@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,28 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+
+
+class FixedClock:
+    """A clock that stands still on a Monday, so projections are the same on every run."""
+
+    def __init__(self, moment: datetime = datetime(2026, 11, 30, 8, 40, tzinfo=UTC)) -> None:
+        self.moment = moment
+
+    def now(self) -> datetime:
+        return self.moment
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock()
+
+
+@pytest.fixture
+def demo_client(clock: FixedClock) -> Iterator[TestClient]:
+    """Client for the API on demo data, with the date fixed."""
+    with TestClient(create_app(Settings(), clock=clock)) as client:
+        yield client
 
 
 @pytest.fixture

@@ -37,3 +37,10 @@ Each rule is a failing check, not a convention. The message names the fix.
 - Do not run `npx <tool>`: the tools are in `frontend/node_modules/.bin/`, and the scripts call them from there.
 - Do not edit `docs/adr/gates.lock`; `scripts/gates-lock.sh` writes it.
 - Do not edit an accepted ADR to change a decision. Write a new one.
+
+## This app
+
+- The stock projection is described in [docs/adr/0004-stock-projection-app.md](docs/adr/0004-stock-projection-app.md).
+- Business values live in one file: `backend/src/app/features/projection/rules.py`. Do not repeat a threshold, a grouping or a default anywhere else. The frontend takes them from the generated `getProjectionContextOptions`, never from a constant of its own.
+- The projection logic lives in the backend only. The frontend draws what the API returns.
+- Without `APP_WAREHOUSE_ID` the app serves demo data; tests and local development rely on that.

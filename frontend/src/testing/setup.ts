@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import { client } from "@/client/client.gen";
 
@@ -9,3 +9,13 @@ import { client } from "@/client/client.gen";
 client.setConfig({ baseUrl: window.location.origin });
 
 afterEach(cleanup);
+
+// jsdom has no layout, so scrolling to the top of a new screen has nothing to
+// do. Stubbed before every test, because stubbed globals are reset after each.
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+
+afterEach(() => {
+  window.localStorage.clear();
+});
