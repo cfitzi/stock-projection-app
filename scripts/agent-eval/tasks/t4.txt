@@ -1,0 +1,1 @@
+Quotes can be anonymous. In the frontend, the Quote type's author should be optional (string or null), and the quote list should show "Unknown" when there is no author. Finish the change so it is ready to merge.

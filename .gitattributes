@@ -1,0 +1,4 @@
+# Generated from the FastAPI code by scripts/generate-client.sh. Marking them
+# keeps review diffs focused on the hand-written change that caused them.
+frontend/openapi.json linguist-generated=true
+frontend/src/client/** linguist-generated=true

@@ -1,0 +1,19 @@
+# Runs the production image locally: `docker compose up --build`, then open
+# http://localhost:8000. Day-to-day development uses scripts/dev.sh instead,
+# which gives hot reload on both sides without a container rebuild.
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-0.0.0-dev}
+    ports:
+      - "8000:8000"
+    # The app writes nothing to disk; enforcing that removes a class of
+    # tampering and proves the image is stateless before it is deployed.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

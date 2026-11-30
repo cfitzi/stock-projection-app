@@ -1,0 +1,49 @@
+# CI is deliberately a thin wrapper: it runs the same scripts a developer
+# runs locally, so "works on my machine" and "works in CI" cannot diverge.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to commits; Dependabot keeps the pins current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --locked --all-groups
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      # On a pull request the gate lock is also compared with the base branch:
+      # its history may only grow, and by a new ADR (docs/adr/0002).
+      - if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          echo "GATES_BASE_REF=origin/$BASE" >> "$GITHUB_ENV"
+        env:
+          BASE: ${{ github.base_ref }}
+      - run: ./verify.sh
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/smoke-test-image.sh

@@ -1,0 +1,1 @@
+The backend already serves quotes at GET /api/v1/quotes. Show the quotes on the page, below the health status. Finish the change so it is ready to merge.

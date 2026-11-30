@@ -1,0 +1,1 @@
+Add a quotes feature to the API. GET /api/v1/quotes returns a small built-in list of quotes (id, text, author). GET /api/v1/quotes/{id} returns one quote, or 404 if no quote has that id. Finish the change so it is ready to merge.

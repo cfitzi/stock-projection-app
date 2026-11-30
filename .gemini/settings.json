@@ -1,0 +1,33 @@
+{
+  "context": {
+    "fileName": ["AGENTS.md"]
+  },
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "name": "guard-edit",
+            "type": "command",
+            "command": "\"$GEMINI_PROJECT_DIR/scripts/agent-hooks/guard-edit.sh\"",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "on-stop",
+            "type": "command",
+            "command": "\"$GEMINI_PROJECT_DIR/scripts/agent-hooks/on-stop.sh\"",
+            "timeout": 60000
+          }
+        ]
+      }
+    ]
+  }
+}

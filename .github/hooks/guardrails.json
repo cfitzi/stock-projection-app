@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create|str_replace_editor|apply_patch",
+        "bash": "./scripts/agent-hooks/guard-edit.sh",
+        "cwd": ".",
+        "timeoutSec": 10
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "./scripts/agent-hooks/on-stop.sh --json-decision",
+        "cwd": ".",
+        "timeoutSec": 60
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+# Allow-list: nothing enters the build context unless it is named here, so a
+# stray .env, a local virtualenv or node_modules can never leak into an image.
+*
+
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/
+
+!frontend/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+**/__pycache__/

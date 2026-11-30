@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+openapi-ts-error-*.log
+
+# Local environment and editors
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/

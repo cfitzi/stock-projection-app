@@ -1,0 +1,32 @@
+{
+  "note": "Written by scripts/gates-lock.sh. Do not edit by hand. See docs/adr/0002-agent-guardrails.md",
+  "history": [
+    {
+      "adr": "0002-agent-guardrails.md",
+      "fingerprint": "480c79ca9e9b8c18b49fe7947dabfff1e9008bbab676a0ca2d04b58f9bf671ea"
+    }
+  ],
+  "files": {
+    "verify.sh": "d6cff2d21077f0a57b47dbcc00eb27b1fb2e48b602a12c61241068facfe42c0b",
+    "backend/verify.sh": "fe18d3bb893e3032b18a88253f6744a850b11bbe4959ea9bb4b1e9e8b7494988",
+    "frontend/verify.sh": "6b6dea23db998679b12d2fb43f54bdda5ad1bcafcca76a20b0a80acd4cd063b1",
+    "scripts/generate-client.sh": "f1c57f6cfbf247ab6446d37d93b3599f4d2ee0d3b1581c92213138a6c1aed3f6",
+    "scripts/check-fast.sh": "2d2d93336d6325dced79411d75a5ea32f6d3bc6e422871d0ec5c2345d17e18cf",
+    "scripts/gates-lock.sh": "f4d106a3db8ca18db65557ae0d7b79292ff51132e19a4f50b98abcdad4df2c24",
+    "scripts/checks/docs.py": "f26d91146e5bc6342384c01b448cfa23a98edd92b70e3c402ef6ce65707247c8",
+    "scripts/checks/gates.py": "e1030f59d9ab82c9f6099f35eae88f03f79c02002c6cef2099f0abd470e9385a",
+    "scripts/checks/seeded_violations.py": "61a78436504b4e1fbc1486b77f7a055263c397d1936f7fbe352f607f77c1d7dd",
+    "scripts/checks/structure.py": "5e38e1c32bcaa0a6707bb76c168390394086ace9c7b4a90a748682415f64488c",
+    "backend/pyproject.toml": "344c185f81777abfbf30af888c4d0e0dc2910dbcddab5acd4ea9ca6e24231105",
+    "frontend/eslint.config.js": "fdc4a0f4dd45d59d90b602742148b63cb2b14faf5f3c2d2d451d24de1f6c9c62",
+    "frontend/.dependency-cruiser.cjs": "af6f7fd787d3df9ac96c1019f89fdaa238f5a3b6a7eb309e5141742d00aaf7d0",
+    "frontend/tsconfig.json": "e8d6f7b50828db3953e21c7e92584f9206b3cd2551b4012507372afbb7fe9ce3",
+    "frontend/tsconfig.app.json": "f7985b02191da734f455bc79eab519ec3413eedb126b8789262d86c282c9f606",
+    "frontend/tsconfig.node.json": "e7fd2f776d6d26a8c4c3077a597c8da3c43e0697e8ba4d865ab52f9981661ef2",
+    "frontend/vite.config.ts": "5e89a9c3fac7a67f112257926c34d53b16840716a3d610c08bbc9c7a3047eb01",
+    "frontend/.prettierrc.json": "6b380994ae171521d31a3e92447de7e80a8cfdff7ced1e4787a26ce98dcfe6ae",
+    "frontend/.prettierignore": "ed039d0d939b89a3d7a07e0901e55540a0229258df635ba6eeb9bf68599163a7",
+    "frontend/openapi-ts.config.ts": "45f51730f1c76d589b9f947df4827eb8f643b28b5bf7ba134d5ae5b347430ee9",
+    ".github/workflows/verify.yml": "7701c1debedcabbcb84a7961397d719dd45fa2b4a57620b0eace27ce4c6639ef"
+  }
+}
