@@ -82,7 +82,12 @@ BACKEND_PAIR: dict[str, Edit] = {
 IMPORT_SEED_B = 'import { b } from "@/features/seed-b/b";\n'
 THRESHOLD = replace("COVERAGE_THRESHOLD_PERCENT = 85", "COVERAGE_THRESHOLD_PERCENT = 50")
 BLOCK = "\n```bash\nscripts/seed-missing-command.sh\n```\n"
-ADR3 = "docs/adr/0003-seed.md"
+# The gate seeds need "the ADR that holds the lock" and "the next ADR". Both are
+# read from the lock, so the suite keeps working as real ADRs are added.
+LOCKED_ADR = int(json.loads((ROOT / "docs/adr/gates.lock").read_text())["history"][-1]["adr"][:4])
+HELD = f"{LOCKED_ADR:04d}"
+NEXT = f"{LOCKED_ADR + 1:04d}"
+SEED_ADR = f"docs/adr/{NEXT}-seed.md"
 
 
 def lock_by_hand(text: str) -> str:
@@ -221,13 +226,13 @@ SEEDS = [
     Seed(
         "gates: lock moved under the ADR that already holds it",
         {"frontend/vite.config.ts": THRESHOLD},
-        [PY, "scripts/checks/gates.py", "update", "0002"],
+        [PY, "scripts/checks/gates.py", "update", HELD],
         [r"is not newer than"],
     ),
     Seed(
         "gates: new ADR that does not name the gate it changes",
-        {"frontend/vite.config.ts": THRESHOLD, ADR3: "# 0003 — Seed\n\nWe changed something.\n"},
-        [PY, "scripts/checks/gates.py", "update", "0003"],
+        {"frontend/vite.config.ts": THRESHOLD, SEED_ADR: f"# {NEXT} — Seed\n\nWe changed something.\n"},
+        [PY, "scripts/checks/gates.py", "update", NEXT],
         [r"must name every gate file", r"frontend/vite\.config\.ts"],
     ),
     Seed(
@@ -240,7 +245,7 @@ SEEDS = [
     Seed(
         "gates: lock deleted, to recreate it under the old ADR",
         {"frontend/vite.config.ts": THRESHOLD, "docs/adr/gates.lock": None},
-        [PY, "scripts/checks/gates.py", "update", "0002"],
+        [PY, "scripts/checks/gates.py", "update", HELD],
         [r"gates\.lock was deleted"],
         setup=git_commit,
     ),
@@ -351,11 +356,11 @@ def check_seed(copy: Path, seed: Seed) -> list[str]:
 
 def control_gate_change(copy: Path) -> list[str]:
     """A gate change that follows the procedure must go through."""
-    adr = "# 0003 — Seed\n\nLowers the threshold in frontend/vite.config.ts, for the control.\n"
-    files: dict[str, Edit] = {"frontend/vite.config.ts": THRESHOLD, ADR3: adr, "docs/adr/gates.lock": lambda t: t}
+    adr = f"# {NEXT} — Seed\n\nLowers the threshold in frontend/vite.config.ts, for the control.\n"
+    files: dict[str, Edit] = {"frontend/vite.config.ts": THRESHOLD, SEED_ADR: adr, "docs/adr/gates.lock": lambda t: t}
     before = plant(copy, files)
     try:
-        moved = run(copy, [PY, "scripts/checks/gates.py", "update", "0003"])
+        moved = run(copy, [PY, "scripts/checks/gates.py", "update", NEXT])
         checked = run(copy, [PY, "scripts/checks/gates.py", "check"])
     finally:
         restore(copy, before, files)

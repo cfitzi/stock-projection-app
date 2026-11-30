@@ -1,0 +1,16 @@
+# How Databricks Apps start this app. The deploy tree that contains this file
+# is built by scripts/databricks-app.sh; see docs/adr/0003-databricks-apps.md.
+#
+# The launcher reads the port from DATABRICKS_APP_PORT, which the platform
+# sets, so nothing here depends on how the platform substitutes it.
+command: ['uv', 'run', 'python', 'scripts/serve_databricks.py']
+env:
+  # Listen on all interfaces: the platform's proxy is the only way in.
+  - name: 'UVICORN_HOST'
+    value: '0.0.0.0'
+  # Production needs no linters or test tools.
+  - name: 'UV_NO_DEV'
+    value: '1'
+health_check:
+  path: '/api/v1/health'
+  timeout_seconds: 60

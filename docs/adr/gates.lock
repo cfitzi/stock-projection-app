@@ -4,6 +4,10 @@
     {
       "adr": "0002-agent-guardrails.md",
       "fingerprint": "480c79ca9e9b8c18b49fe7947dabfff1e9008bbab676a0ca2d04b58f9bf671ea"
+    },
+    {
+      "adr": "0003-databricks-apps.md",
+      "fingerprint": "1e4b407d4497ecc7b7e753e668e91fd130b719435a52413ba12671352c2c4e8f"
     }
   ],
   "files": {
@@ -15,7 +19,7 @@
     "scripts/gates-lock.sh": "f4d106a3db8ca18db65557ae0d7b79292ff51132e19a4f50b98abcdad4df2c24",
     "scripts/checks/docs.py": "f26d91146e5bc6342384c01b448cfa23a98edd92b70e3c402ef6ce65707247c8",
     "scripts/checks/gates.py": "e1030f59d9ab82c9f6099f35eae88f03f79c02002c6cef2099f0abd470e9385a",
-    "scripts/checks/seeded_violations.py": "61a78436504b4e1fbc1486b77f7a055263c397d1936f7fbe352f607f77c1d7dd",
+    "scripts/checks/seeded_violations.py": "e5dfbd2c483e37d0abb232d3bacc0e1a8f2c7d8bc1fc44669db2ef3112ba7361",
     "scripts/checks/structure.py": "5e38e1c32bcaa0a6707bb76c168390394086ace9c7b4a90a748682415f64488c",
     "backend/pyproject.toml": "344c185f81777abfbf30af888c4d0e0dc2910dbcddab5acd4ea9ca6e24231105",
     "frontend/eslint.config.js": "fdc4a0f4dd45d59d90b602742148b63cb2b14faf5f3c2d2d451d24de1f6c9c62",
@@ -27,6 +31,6 @@
     "frontend/.prettierrc.json": "6b380994ae171521d31a3e92447de7e80a8cfdff7ced1e4787a26ce98dcfe6ae",
     "frontend/.prettierignore": "ed039d0d939b89a3d7a07e0901e55540a0229258df635ba6eeb9bf68599163a7",
     "frontend/openapi-ts.config.ts": "45f51730f1c76d589b9f947df4827eb8f643b28b5bf7ba134d5ae5b347430ee9",
-    ".github/workflows/verify.yml": "7701c1debedcabbcb84a7961397d719dd45fa2b4a57620b0eace27ce4c6639ef"
+    ".github/workflows/verify.yml": "1470c05d5cd0350bbec63b7862b22e85fbe6e1320b3bdb32a74b2901399a8f39"
   }
 }
