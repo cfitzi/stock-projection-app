@@ -5,26 +5,8 @@ from datetime import date
 
 from app.features.projection import rules
 from app.features.projection.engine import Cell
+from app.features.projection.format import compact, day_label
 from app.features.projection.schemas import Summary
-
-_THOUSAND = 1_000.0
-_MILLION = 1_000_000.0
-
-
-def day_label(day: date) -> str:
-    """Format a date the way the app writes weeks: ``4 Jan``."""
-    return f"{day.day} {day:%b}"
-
-
-def compact(value: float) -> str:
-    """Format a quantity compactly: ``12.4k``, ``3.1m``."""
-    size = abs(value)
-    sign = "-" if value < 0 else ""
-    if size >= _MILLION:
-        return f"{sign}{size / _MILLION:.1f}m"
-    if size >= _THOUSAND:
-        return f"{sign}{size / _THOUSAND:.1f}".removesuffix(".0") + "k"
-    return f"{sign}{size:.0f}"
 
 
 def _weeks(count: int) -> str:
@@ -136,6 +118,7 @@ def summarise(cells: Sequence[Cell], alerts: list[int]) -> Summary:
     count = alerts.count(worst)
     span = _doh_span(cells)
     closings = [cell.closing for cell in cells]
+    min_closing = min(closings)
     supply_week, supply_qty = _next_supply(cells)
     headline, detail = _sentence(cells, worst, first, count, span)
     return Summary(
@@ -143,8 +126,8 @@ def summarise(cells: Sequence[Cell], alerts: list[int]) -> Summary:
         first_week=first,
         weeks_in_worst=count,
         stockout_weeks=alerts.count(rules.ALERT_STOCKOUT),
-        min_closing=min(closings),
-        min_closing_week=closings.index(min(closings)),
+        min_closing=min_closing,
+        min_closing_week=closings.index(min_closing),
         min_doh=span[0],
         max_doh=span[1],
         next_supply_week=supply_week,

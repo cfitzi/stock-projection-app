@@ -11,6 +11,7 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from functools import cache
 from typing import Protocol, cast
 
 from databricks import sql
@@ -86,13 +87,24 @@ class ConnectionRequest:
 Opener = Callable[[ConnectionRequest], AbstractContextManager[_Connection]]
 
 
+@cache
+def _workspace_config() -> Config:
+    """Return the SDK configuration, resolved once per process.
+
+    Resolving it reads the environment and sets up the service principal's
+    OAuth token source; reusing it keeps that token between queries instead of
+    fetching a new one for every statement.
+    """
+    return Config()
+
+
 def open_connection(request: ConnectionRequest) -> AbstractContextManager[_Connection]:
     """Open a connection with the Databricks SQL connector.
 
     The workspace host and the service principal's credentials come from the
     environment Databricks Apps provide, through the SDK's ``Config``.
     """
-    config = Config()
+    config = _workspace_config()
     host = str(config.host).removeprefix("https://").rstrip("/")
     http_path = f"/sql/1.0/warehouses/{request.warehouse_id}"
     as_user = request.user_token is not None

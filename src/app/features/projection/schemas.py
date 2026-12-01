@@ -6,19 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.features.projection import rules
-
-Dimension = Literal[
-    "region",
-    "sales_area",
-    "country_cluster",
-    "country",
-    "affiliate_type",
-    "therapy",
-    "brand",
-    "platform",
-    "product",
-    "segment",
-]
+from app.features.projection.rules import Dimension
 
 
 class Assumptions(BaseModel):
@@ -103,7 +91,7 @@ class ExploreQuery(ProjectionQuery):
     """Everything in scope as a table."""
 
     period: Literal["week", "month"] = "month"
-    group_by: Dimension = "country"
+    group_by: Dimension = rules.GROUP_BY_CHOICES[0]
     only_attention: bool = False
 
 
@@ -182,6 +170,24 @@ class RuleSet(BaseModel):
     uoms: list[str]
     refresh_minutes: int
     manual_group: str
+    group_by_choices: list[Dimension]
+
+
+class Alert(BaseModel):
+    """An alert the projection can raise, so the frontend never repeats a code or a label.
+
+    Attributes:
+        code: The value the projection sends in ``status`` and ``worst``. A
+            higher code is more urgent; 0 means no alert.
+        key: The name the frontend refers to the alert by.
+        label: The alert's name as the planner reads it.
+        description: When the alert is raised, written from the rules in force.
+    """
+
+    code: int
+    key: rules.AlertKey
+    label: str
+    description: str
 
 
 class StandardView(BaseModel):
@@ -206,9 +212,11 @@ class ProjectionContext(BaseModel):
     today: date
     rules: RuleSet
     access: Access
+    alerts: list[Alert]
     status_groups: list[StatusGroup]
     versions: list[VersionOption]
     dimensions: dict[Dimension, list[str]]
+    dimension_labels: dict[Dimension, str]
     standard: StandardView
     freshness: Freshness
 
@@ -252,6 +260,8 @@ class WeekCell(BaseModel):
         closing: Projected closing stock, unrestricted.
         supply: Order supply counted, including supply added by hand.
         purchase_reqs: Purchase requisitions arriving in the week.
+        counted: All supply the projection counts: order supply, plus
+            purchase requisitions when they are counted.
         not_counted: Orders arriving in the week that are not counted.
         demand: Demand consumed by the projection.
         doh: Days on hand.
@@ -265,6 +275,7 @@ class WeekCell(BaseModel):
     closing: float
     supply: float
     purchase_reqs: float
+    counted: float
     not_counted: float
     demand: float
     doh: float | None

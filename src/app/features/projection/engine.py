@@ -5,7 +5,7 @@ item at a time instead of one data frame for all items. The rules are the
 same; where the code below makes a choice, the comment says which rule it is.
 """
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -89,26 +89,23 @@ class Cell:
     ss: float | None
     pol_min: float | None
     pol_max: float | None
+    doh: float | None = field(init=False)
+    """Days on hand: closing stock divided by effective daily demand."""
+    min_doh: float | None = field(init=False)
+    """Policy minimum in days."""
+    max_doh: float | None = field(init=False)
+    """Policy maximum in days."""
+
+    def __post_init__(self) -> None:
+        # Worked out once here: alerts, the verdict and the views each read them.
+        object.__setattr__(self, "doh", _per_day(self.closing, self.edd))
+        object.__setattr__(self, "min_doh", _per_day(self.pol_min, self.edd))
+        object.__setattr__(self, "max_doh", _per_day(self.pol_max, self.edd))
 
     @property
     def edd_ok(self) -> bool:
         """Tell whether days on hand can be calculated for this period."""
         return self.edd is not None and self.edd > 0
-
-    @property
-    def doh(self) -> float | None:
-        """Days on hand: closing stock divided by effective daily demand."""
-        return _per_day(self.closing, self.edd)
-
-    @property
-    def min_doh(self) -> float | None:
-        """Policy minimum in days."""
-        return _per_day(self.pol_min, self.edd)
-
-    @property
-    def max_doh(self) -> float | None:
-        """Policy maximum in days."""
-        return _per_day(self.pol_max, self.edd)
 
     @property
     def stocked_out(self) -> bool:
@@ -124,6 +121,36 @@ def _per_day(quantity: float | None, edd: float | None) -> float | None:
     if quantity is None or edd is None or edd <= 0:
         return None
     return quantity / edd
+
+
+@dataclass(frozen=True, slots=True)
+class Projected:
+    """An item's projection with the alert of each period, and the worst of them."""
+
+    cells: list[Cell]
+    alerts: list[int]
+    worst: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "worst", max(self.alerts, default=rules.ALERT_NONE))
+
+    @property
+    def needs_attention(self) -> bool:
+        """Tell whether any period carries an alert."""
+        return self.worst > rules.ALERT_NONE
+
+
+def stock_by_group(stock: Iterable[StockRow]) -> dict[str, float]:
+    """Add up an item's stock count per stock group."""
+    totals: dict[str, float] = {}
+    for row in stock:
+        totals[row.stock_group] = totals.get(row.stock_group, 0.0) + row.qty
+    return totals
+
+
+def latest_count(stock: Iterable[StockRow]) -> date | None:
+    """Return the date of an item's stock count, or ``None`` without one."""
+    return max((row.stock_date for row in stock), default=None)
 
 
 def _reason(order: OrderRow, in_stock: Collection[str], stock_date: date, today: date) -> str:
@@ -148,7 +175,7 @@ def classify_orders(
     ``STALE_DAYS`` days overdue, or when its status is not one of ``statuses``.
     """
     in_stock = {row.batch_id for row in stock if row.batch_id is not None}
-    stock_date = max((row.stock_date for row in stock), default=today - timedelta(days=1))
+    stock_date = latest_count(stock) or today - timedelta(days=1)
     lines = []
     for order in orders:
         reason = _reason(order, in_stock, stock_date, today)

@@ -2,7 +2,6 @@ from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app.core.clock import SystemClock
 from app.core.identity import CallerDep
 from app.features.projection.export import XLSX_MEDIA_TYPE
 from app.features.projection.schemas import (
@@ -66,10 +65,9 @@ def search_items(query: SearchQuery, service: ServiceDep, caller: CallerDep) -> 
 
 
 @router.post("/reload")
-def reload_data(service: ServiceDep) -> Reloaded:
-    """Drop cached data, so the next request re-reads the gold layer."""
-    service.reload()
-    return Reloaded(reloaded_at=SystemClock().now())
+def reload_data(service: ServiceDep, caller: CallerDep) -> Reloaded:
+    """Drop the caller's cached data, so their next request re-reads the gold layer."""
+    return Reloaded(reloaded_at=service.reload(caller))
 
 
 @router.post(

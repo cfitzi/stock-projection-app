@@ -7,11 +7,18 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, get_args
 
 from app.features.projection import rules
-from app.features.projection.engine import Cell, SupplyLine, weekly_alerts
+from app.features.projection.engine import (
+    Cell,
+    Projected,
+    SupplyLine,
+    latest_count,
+    stock_by_group,
+)
 from app.features.projection.loader import ItemInfo
-from app.features.projection.model import Dims, ForecastVersion, TableRefresh
+from app.features.projection.model import Country, Dims, ForecastVersion, Material, TableRefresh
+from app.features.projection.rules import Dimension
 from app.features.projection.schemas import (
-    Dimension,
+    Alert,
     ExploreCell,
     ExploreGroup,
     ExploreItem,
@@ -37,9 +44,9 @@ from app.features.projection.verdict import summarise
 if TYPE_CHECKING:
     from app.features.projection.service import Frame
 
-Row = tuple[ItemInfo, list[Cell], list[int]]
+Row = tuple[ItemInfo, Projected]
 """An item with its projection and the alert of each period."""
-Lines = tuple[list[SupplyLine], list[Cell]]
+Lines = tuple[list[SupplyLine], Projected]
 """An item's order lines and the projection they lead to."""
 
 
@@ -60,7 +67,40 @@ def rule_set() -> RuleSet:
         uoms=list(rules.UOMS),
         refresh_minutes=int(rules.DATA_TTL.total_seconds() // 60),
         manual_group=rules.MANUAL,
+        group_by_choices=list(rules.GROUP_BY_CHOICES),
     )
+
+
+def _weeks_running(count: int) -> str:
+    return f"{count}+ weeks"
+
+
+def _alert_descriptions() -> dict[int, str]:
+    share = f"{rules.CRITICAL_SHARE:.0%}"
+    return {
+        rules.ALERT_NONE: "Inside the policy range for the whole horizon",
+        rules.ALERT_ABOVE: (
+            f"Over the maximum days on hand for {_weeks_running(rules.ABOVE_WEEKS)}"
+        ),
+        rules.ALERT_BELOW: (
+            f"Under the minimum days on hand for {_weeks_running(rules.BELOW_WEEKS)}"
+        ),
+        rules.ALERT_CRITICAL: (
+            f"Under {share} of the minimum days on hand for {_weeks_running(rules.CRITICAL_WEEKS)}"
+        ),
+        rules.ALERT_STOCKOUT: (
+            f"Projected stock falls under {rules.STOCKOUT_DEMAND_DAYS:g} day of demand"
+        ),
+    }
+
+
+def alerts() -> list[Alert]:
+    """Return every alert with its code, name, label and the rule that raises it."""
+    descriptions = _alert_descriptions()
+    return [
+        Alert(code=code, key=key, label=label, description=descriptions[code])
+        for code, (key, label) in sorted(rules.ALERTS.items())
+    ]
 
 
 def standard_view() -> StandardView:
@@ -89,11 +129,10 @@ def status_groups() -> list[StatusGroup]:
 
 def version_option(version: ForecastVersion) -> VersionOption:
     """Return a forecast version with the label the planner picks it by."""
-    month, variant = version.version[4:10], version.version[11:]
     return VersionOption(
         version=version.version,
         strategy=version.strategy,
-        label=f"{month} ({variant}) + {version.strategy}",
+        label=f"{version.month} ({version.variant}) + {version.strategy}",
     )
 
 
@@ -105,19 +144,29 @@ def freshness(tables: Sequence[TableRefresh], read_at: datetime) -> Freshness:
     )
 
 
+def _values(holders: Sequence[Country] | Sequence[Material], dimension: str) -> set[str]:
+    return {str(getattr(holder, dimension)) for holder in holders}
+
+
 def dimension_options(dims: Dims, allowed: frozenset[str]) -> dict[Dimension, list[str]]:
     """List the values each scope filter can offer to this caller."""
-    holders: list[object] = [c for c in dims.countries.values() if c.country_id in allowed]
-    holders += dims.materials.values()
+    countries = [c for c in dims.countries.values() if c.country_id in allowed]
+    materials = list(dims.materials.values())
     options: dict[Dimension, list[str]] = {}
     for dimension in get_args(Dimension):
-        values = {
-            str(getattr(holder, dimension)) for holder in holders if hasattr(holder, dimension)
-        }
-        if dimension == "segment":
+        if dimension == rules.SEGMENT:
             values = set(dims.segments.values())
+        elif dimension in rules.MATERIAL_DIMENSIONS:
+            values = _values(materials, dimension)
+        else:
+            values = _values(countries, dimension)
         options[dimension] = sorted(values - {rules.NOT_ASSIGNED})
     return options
+
+
+def dimension_labels() -> dict[Dimension, str]:
+    """Return the name the planner reads for each dimension."""
+    return dict(rules.DIMENSION_LABELS)
 
 
 def item_ref(info: ItemInfo) -> ItemRef:
@@ -131,14 +180,13 @@ def item_ref(info: ItemInfo) -> ItemRef:
 
 
 def _overview_item(row: Row) -> OverviewItem:
-    info, cells, alerts = row
-    worst = max(alerts)
-    now = cells[0]
+    info, projected = row
+    now = projected.cells[0]
     return OverviewItem(
         **item_ref(info).model_dump(),
-        worst=worst,
-        first_week=alerts.index(worst),
-        strip=alerts,
+        worst=projected.worst,
+        first_week=projected.alerts.index(projected.worst),
+        strip=projected.alerts,
         doh_now=now.doh,
         min_doh=now.min_doh,
         max_doh=now.max_doh,
@@ -148,19 +196,19 @@ def _overview_item(row: Row) -> OverviewItem:
 def overview(frame: Frame, rows: Sequence[Row]) -> Overview:
     """Return the worklist: counts per alert and the items that carry one."""
     counts = [0] * len(rules.ALERT_CODES)
-    for _info, _cells, alerts in rows:
-        counts[max(alerts)] += 1
-    attention = [_overview_item(row) for row in rows if max(row[2]) > rules.ALERT_NONE]
+    for _info, projected in rows:
+        counts[projected.worst] += 1
+    attention = [_overview_item(row) for row in rows if row[1].needs_attention]
     attention.sort(
         key=lambda item: (-item.worst, item.first_week, item.country, item.material_text)
     )
     stock_dates = [
-        stock.stock_date for info, _c, _a in rows for stock in frame.base.stock.get(info.key, ())
+        day for info, _p in rows if (day := latest_count(frame.base.stock.get(info.key, ())))
     ]
     return Overview(
         today=frame.opts.today,
         read_at=frame.base.read_at,
-        weeks=[cell.period for cell in rows[0][1]] if rows else [],
+        weeks=[cell.period for cell in rows[0][1].cells] if rows else [],
         total_items=len(rows),
         counts=counts,
         latest_stock_date=max(stock_dates, default=None),
@@ -173,6 +221,7 @@ def _week_cell(cell: Cell, alert: int) -> WeekCell:
         closing=cell.closing,
         supply=cell.sup_orders,
         purchase_reqs=cell.sup_pr,
+        counted=cell.sup_counted,
         not_counted=cell.not_counted,
         demand=cell.demand,
         doh=cell.doh,
@@ -184,11 +233,14 @@ def _week_cell(cell: Cell, alert: int) -> WeekCell:
     )
 
 
-def projection(cells: Sequence[Cell], alerts: list[int]) -> Projection:
+def projection(projected: Projected) -> Projection:
     """Return a weekly projection with its summary."""
     return Projection(
-        cells=[_week_cell(cell, alert) for cell, alert in zip(cells, alerts, strict=True)],
-        summary=summarise(cells, alerts),
+        cells=[
+            _week_cell(cell, alert)
+            for cell, alert in zip(projected.cells, projected.alerts, strict=True)
+        ],
+        summary=summarise(projected.cells, projected.alerts),
     )
 
 
@@ -217,14 +269,12 @@ def _orders(frame: Frame, info: ItemInfo, live: Lines, what_if: Lines | None) ->
 
 
 def _header(frame: Frame, info: ItemInfo) -> ItemHeader:
-    stock: dict[str, float] = {}
     rows = frame.base.stock.get(info.key, ())
-    for row in rows:
-        stock[row.stock_group] = stock.get(row.stock_group, 0.0) + row.qty
+    stock = stock_by_group(rows)
     return ItemHeader(
         **item_ref(info).model_dump(),
         unrestricted=stock.get(rules.UNRESTRICTED, 0.0),
-        stock_date=max((row.stock_date for row in rows), default=None),
+        stock_date=latest_count(rows),
         stock=stock,
     )
 
@@ -233,10 +283,10 @@ def item_view(frame: Frame, info: ItemInfo, live: Lines, what_if: Lines | None) 
     """Return one item on live data and, when given, in the what-if."""
     return ItemView(
         header=_header(frame, info),
-        weeks=[cell.period for cell in live[1]],
+        weeks=[cell.period for cell in live[1].cells],
         purchase_reqs_counted=frame.opts.include_pr,
-        baseline=projection(live[1], weekly_alerts(live[1])),
-        what_if=projection(what_if[1], weekly_alerts(what_if[1])) if what_if else None,
+        baseline=projection(live[1]),
+        what_if=projection(what_if[1]) if what_if else None,
         orders=_orders(frame, info, live, what_if),
     )
 
@@ -265,27 +315,31 @@ def _group_cell(cells: Sequence[Cell], alerts: Sequence[int]) -> ExploreCell:
 
 
 def _group(name: str, rows: Sequence[Row]) -> ExploreGroup:
-    periods = range(len(rows[0][1]))
+    periods = range(len(rows[0][1].cells))
     return ExploreGroup(
         name=name,
-        attention=sum(1 for row in rows if max(row[2]) > rules.ALERT_NONE),
+        attention=sum(1 for _info, projected in rows if projected.needs_attention),
         cells=[
-            _group_cell([row[1][p] for row in rows], [row[2][p] for row in rows]) for p in periods
+            _group_cell([p.cells[period] for _i, p in rows], [p.alerts[period] for _i, p in rows])
+            for period in periods
         ],
         items=[
             ExploreItem(
                 **item_ref(info).model_dump(),
-                worst=max(alerts),
-                cells=[_explore_cell(c, a) for c, a in zip(cells, alerts, strict=True)],
+                worst=projected.worst,
+                cells=[
+                    _explore_cell(cell, alert)
+                    for cell, alert in zip(projected.cells, projected.alerts, strict=True)
+                ],
             )
-            for info, cells, alerts in rows
+            for info, projected in rows
         ],
     )
 
 
 def explore(query: ExploreQuery, periods: Sequence[date], rows: Sequence[Row]) -> ExploreView:
     """Return the rows grouped by the dimension asked for."""
-    kept = [row for row in rows if not query.only_attention or max(row[2]) > rules.ALERT_NONE]
+    kept = [row for row in rows if not query.only_attention or row[1].needs_attention]
     groups: dict[str, list[Row]] = {}
     for row in kept:
         groups.setdefault(row[0].attr(query.group_by), []).append(row)

@@ -9,6 +9,7 @@ import logging
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from app.core.concurrency import gather
 from app.core.identity import Caller
 from app.core.warehouse import NoUserTokenError, Record, Warehouse, WarehouseError
 from app.features.projection import rules
@@ -54,11 +55,15 @@ def _sql(template: str) -> str:
     """Fill the names from rules.py into a statement.
 
     Only names that cannot be query parameters are substituted here: the
-    schema and the list of stock-count scenarios. Every other rule value
-    reaches the warehouse as a named parameter (see ``_PARAMS``).
+    catalog, the schema and the list of stock-count scenarios. Every other
+    rule value reaches the warehouse as a named parameter (see ``_PARAMS``).
     """
     scenarios = ", ".join(str(number) for number in rules.STOCK_COUNT_SCENARIOS)
-    return template.replace("<CAT>", rules.GOLD_SCHEMA).replace("<SCENARIOS>", scenarios)
+    return (
+        template.replace("<CAT>", rules.GOLD_SCHEMA)
+        .replace("<CATALOG>", rules.GOLD_CATALOG)
+        .replace("<SCENARIOS>", scenarios)
+    )
 
 
 # The rule values the statements below refer to, by parameter name.
@@ -69,6 +74,9 @@ _PARAMS: dict[str, object] = {
     "completed": rules.COMPLETED_CATEGORY,
     "months_back": -rules.FORECAST_MONTHS_BACK,
     "version_pattern": rules.FORECAST_VERSION_PATTERN,
+    # SQL substr counts from 1 and takes a length; rules.py holds a Python slice.
+    "month_at": rules.VERSION_MONTH.start + 1,
+    "month_length": rules.VERSION_MONTH.stop - rules.VERSION_MONTH.start,
     "base_events": rules.FORECAST_BASE_EVENTS,
     "default_uom": rules.DEFAULT_UOM,
     "schema_name": rules.GOLD_SCHEMA_NAME,
@@ -82,9 +90,10 @@ def _params(*names: str, **extra: object) -> dict[str, object]:
 
 def _by_gran(template: str) -> dict[Gran, str]:
     """Return the weekly and the monthly form of a statement."""
+    statement = _sql(template)
     return {
-        "Week": _sql(template).replace("<GRAN>", "WEEK"),
-        "Month": _sql(template).replace("<GRAN>", "MONTH"),
+        "Week": statement.replace("<GRAN>", "WEEK"),
+        "Month": statement.replace("<GRAN>", "MONTH"),
     }
 
 
@@ -94,7 +103,7 @@ from <CAT>.fact_affiliate_forecast_budgeted
 where FK_base_events = :base_events and FK_uom = :default_uom
   and FK_date = date_trunc('MONTH', current_date())
   and FK_version rlike :version_pattern
-  and substr(FK_version, 5, 6) >= date_format(add_months(current_date(), :months_back), 'yyyyMM')
+  and substr(FK_version, :month_at, :month_length) >= date_format(add_months(current_date(), :months_back), 'yyyyMM')
 group by 1, 2
 """)
 
@@ -130,12 +139,10 @@ _ENTITLED_FALLBACK = " union ".join(
     for table in _RLS_TABLES
 )
 
-_REFRESH = """
+_REFRESH = _sql("""
 select table_name, last_altered from <CATALOG>.information_schema.tables
 where table_schema = :schema_name and table_name in (<NAMES>)
-""".replace("<CATALOG>", rules.GOLD_CATALOG).replace(
-    "<NAMES>", ", ".join(f"'{name}'" for name in _REFRESH_TABLES)
-)
+""").replace("<NAMES>", ", ".join(f"'{name}'" for name in _REFRESH_TABLES))
 
 # Latest realised stock count per item: one date and one scenario per item.
 _STOCK = _sql("""
@@ -220,7 +227,9 @@ from p group by all
 """)
 
 
-_VERSION_PARAMS = _params("base_events", "default_uom", "version_pattern", "months_back")
+_VERSION_PARAMS = _params(
+    "base_events", "default_uom", "version_pattern", "months_back", "month_at", "month_length"
+)
 _ORDER_PARAMS = _params("fg", "rejected", "completed", "window")
 
 
@@ -334,7 +343,12 @@ class GoldDataSource:
         return Entitlements(countries=countries, source=source)
 
     def dims(self, caller: Caller, /) -> Dims:
-        """Return countries, finished-goods materials and segments."""
+        """Return countries, finished-goods materials and segments, read at the same time."""
+        country_rows, material_rows, segment_rows = gather(
+            lambda: self._warehouse.query(_COUNTRIES, None, caller),
+            lambda: self._warehouse.query(_MATERIALS, _params("fg"), caller),
+            lambda: self._warehouse.query(_SEGMENTS, None, caller),
+        )
         countries = {
             str(r["country_id"]): Country(
                 country_id=str(r["country_id"]),
@@ -344,7 +358,7 @@ class GoldDataSource:
                 country_cluster=_text(r["country_cluster"]),
                 affiliate_type=_text(r["affiliate_type"]),
             )
-            for r in self._warehouse.query(_COUNTRIES, None, caller)
+            for r in country_rows
         }
         materials = {
             str(r["material_id"]): Material(
@@ -355,12 +369,9 @@ class GoldDataSource:
                 platform=_text(r["platform"]),
                 product=_text(r["product"]),
             )
-            for r in self._warehouse.query(_MATERIALS, _params("fg"), caller)
+            for r in material_rows
         }
-        segments = {
-            str(r["segment_id"]): _text(r["segment"])
-            for r in self._warehouse.query(_SEGMENTS, None, caller)
-        }
+        segments = {str(r["segment_id"]): _text(r["segment"]) for r in segment_rows}
         return Dims(countries=countries, materials=materials, segments=segments)
 
     def versions(self, caller: Caller, /) -> list[ForecastVersion]:
