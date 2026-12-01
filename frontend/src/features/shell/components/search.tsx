@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, useRef, useState } from "react";
 
-import type { ItemRef, ProjectionQuery } from "@/client/types.gen";
+import type { ItemRef, ProjectionQuery, SearchQuery } from "@/client/types.gen";
 import { Magnifier } from "@/components/icons";
+import { useDebouncedValue } from "@/hooks/use-debounce";
 import { useDismiss } from "@/hooks/use-dismiss";
+import { itemKey } from "@/lib/item";
 import { searchOptions } from "@/lib/projection-api";
 
 interface Props {
@@ -12,13 +14,27 @@ interface Props {
 }
 
 const MIN_LETTERS = 2;
+// Search once the planner pauses, not on every letter.
+const TYPING_PAUSE_MS = 250;
 
 /** Finds a country or material anywhere in the planner's data and opens it. */
 export function Search({ query, onOpen }: Props): ReactElement {
   const [text, setText] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const wanted = text.trim().length >= MIN_LETTERS;
-  const found = useQuery({ ...searchOptions({ ...query, text: text.trim() }), enabled: wanted });
+  const settled = useDebouncedValue(text.trim(), TYPING_PAUSE_MS);
+  // Search looks through everything the planner can see, so the scope's
+  // filters are left out: changing them asks nothing new.
+  const weeks = query.scope?.weeks;
+  const body: SearchQuery = {
+    ...query,
+    scope: weeks === undefined ? {} : { weeks },
+    text: settled,
+  };
+  const found = useQuery({
+    ...searchOptions(body),
+    enabled: wanted && settled.length >= MIN_LETTERS,
+  });
   useDismiss(ref, wanted, () => {
     setText("");
   });
@@ -38,7 +54,7 @@ export function Search({ query, onOpen }: Props): ReactElement {
         <ul className="menu-list" aria-label="Search results">
           {found.data.length === 0 && <li className="caption">Nothing found.</li>}
           {found.data.map((item) => (
-            <li key={`${item.country_id}|${item.material_id}`}>
+            <li key={itemKey(item)}>
               <button
                 type="button"
                 onClick={() => {

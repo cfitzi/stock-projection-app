@@ -3,6 +3,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import type { ItemView, OrderView, ProjectionContext, Summary } from "@/client/types.gen";
 import { ArrowLeft, ArrowRight, Close } from "@/components/icons";
 import { StatusTag } from "@/components/status-tag";
+import { useDebouncedCallback } from "@/hooks/use-debounce";
 import type { Change } from "@/features/item/lib/changes";
 import {
   addSupply,
@@ -31,6 +32,8 @@ interface Props {
 // How far the slider reaches. Larger changes can be typed in the table.
 const SLIDER_REACH = 50;
 const SLIDER_STEP = 5;
+// While the slider moves, the projection is asked for once it rests.
+const SLIDER_REST_MS = 250;
 const ORDERS_SHOWN = 6;
 const ADD_ROUND_TO = 1000;
 const ADD_WEEKS_OF_DEMAND = 2;
@@ -128,6 +131,13 @@ function signed(percent: number): string {
 }
 
 function DemandSlider({ whatIf, onWhatIf }: Pick<Props, "whatIf" | "onWhatIf">): ReactElement {
+  // The value under the planner's hand, until the what-if takes it.
+  const [moving, setMoving] = useState<number | null>(null);
+  const settle = useDebouncedCallback((demandPct: number) => {
+    setMoving(null);
+    onWhatIf(setDemandPct(whatIf, demandPct));
+  }, SLIDER_REST_MS);
+  const shown = moving ?? whatIf.demandPct;
   return (
     <div className="slider">
       <input
@@ -136,12 +146,14 @@ function DemandSlider({ whatIf, onWhatIf }: Pick<Props, "whatIf" | "onWhatIf">):
         min={-SLIDER_REACH}
         max={SLIDER_REACH}
         step={SLIDER_STEP}
-        value={Math.max(-SLIDER_REACH, Math.min(SLIDER_REACH, whatIf.demandPct))}
+        value={Math.max(-SLIDER_REACH, Math.min(SLIDER_REACH, shown))}
         onChange={(event) => {
-          onWhatIf(setDemandPct(whatIf, Number(event.target.value)));
+          const demandPct = Number(event.target.value);
+          setMoving(demandPct);
+          settle(demandPct);
         }}
       />
-      <output>{signed(whatIf.demandPct)}</output>
+      <output>{signed(shown)}</output>
     </div>
   );
 }

@@ -26,7 +26,18 @@ from app.features.projection.model import (
     TableRefresh,
 )
 from app.features.projection.periods import next_period, period_list, period_start
-from app.features.projection.rules import DAYS_PER_WEEK, UNCONFIRMED, UNRESTRICTED
+from app.features.projection.rules import (
+    DAYS_PER_WEEK,
+    IN_TRANSIT,
+    NOT_PRODUCED,
+    OUTSIDE_PRODUCTION,
+    PRODUCED_NOT_RELEASED,
+    PRODUCED_RELEASED,
+    RELEASED,
+    SHIPMENT_BOOKED,
+    UNCONFIRMED,
+    UNRESTRICTED,
+)
 
 _HORIZON_WEEKS = 110
 _ROUND_TO = 500
@@ -57,23 +68,23 @@ _MATERIALS = (
 )
 # Arrival week -> status group and its order category id, earliest stage last.
 _STAGES = (
-    (1, "In transit (50)"),
-    (3, "Shipment booked (30)"),
-    (5, "Produced Released (22)"),
-    (7, "Produced Not Released (21)"),
-    (11, "Released to Production (17-20)"),
-    (17, "Not Produced (16)"),
+    (1, IN_TRANSIT),
+    (3, SHIPMENT_BOOKED),
+    (5, PRODUCED_RELEASED),
+    (7, PRODUCED_NOT_RELEASED),
+    (11, RELEASED),
+    (17, NOT_PRODUCED),
 )
-_LATE_STAGE = "Outside Production (12)"
+_LATE_STAGE = OUTSIDE_PRODUCTION
 # The hand-made example: Germany, Wegovy 1 mg. (week, quantity, status)
 _EXAMPLE = (
-    (1, 30000, "In transit (50)"),
-    (3, 28000, "Shipment booked (30)"),
+    (1, 30000, IN_TRANSIT),
+    (3, 28000, SHIPMENT_BOOKED),
     (5, 60000, UNCONFIRMED),
-    (8, 180000, "Released to Production (17-20)"),
-    (11, 72000, "Released to Production (17-20)"),
-    (14, 72000, "Not Produced (16)"),
-    (17, 72000, "Not Produced (16)"),
+    (8, 180000, RELEASED),
+    (11, 72000, RELEASED),
+    (14, 72000, NOT_PRODUCED),
+    (17, 72000, NOT_PRODUCED),
     (20, 72000, _LATE_STAGE),
     (23, 72000, _LATE_STAGE),
 )

@@ -18,24 +18,48 @@ class TtlCache:
         self._clock = clock
         self._lock = threading.Lock()
         self._entries: dict[Hashable, tuple[datetime, object]] = {}
+        self._loading: dict[Hashable, threading.Lock] = {}
 
-    def get_or_load[T](self, key: Hashable, ttl: timedelta, load: Callable[[], T]) -> T:
-        """Return the cached value for ``key``, loading it when missing or expired.
-
-        Two requests that miss at the same moment may both load; the later
-        result wins. That costs a duplicate query and nothing else.
-        """
+    def _fresh(self, key: Hashable) -> tuple[bool, object]:
         now = self._clock.now()
         with self._lock:
             entry = self._entries.get(key)
         if entry is not None and entry[0] > now:
-            return cast("T", entry[1])
-        value = load()
-        with self._lock:
-            self._entries[key] = (now + ttl, value)
-        return value
+            return True, entry[1]
+        return False, None
 
-    def clear(self) -> None:
-        """Drop every entry, so the next request re-reads its data."""
+    def get_or_load[T](self, key: Hashable, ttl: timedelta, load: Callable[[], T]) -> T:
+        """Return the cached value for ``key``, loading it when missing or expired.
+
+        Requests that miss the same key at the same moment wait for one load
+        instead of each running the query.
+        """
+        found, value = self._fresh(key)
+        if found:
+            return cast("T", value)
         with self._lock:
-            self._entries.clear()
+            key_lock = self._loading.setdefault(key, threading.Lock())
+        with key_lock:
+            found, value = self._fresh(key)
+            if found:
+                return cast("T", value)
+            loaded = load()
+            now = self._clock.now()
+            with self._lock:
+                # Expired entries go on every write, so memory follows what is in use.
+                self._entries = {k: e for k, e in self._entries.items() if e[0] > now}
+                self._entries[key] = (now + ttl, loaded)
+                self._loading = {
+                    k: lock
+                    for k, lock in self._loading.items()
+                    if k in self._entries or lock.locked()
+                }
+            return loaded
+
+    def clear(self, match: Callable[[Hashable], bool] | None = None) -> None:
+        """Drop the entries whose key ``match`` accepts, or every entry without it."""
+        with self._lock:
+            if match is None:
+                self._entries.clear()
+            else:
+                self._entries = {k: e for k, e in self._entries.items() if not match(k)}

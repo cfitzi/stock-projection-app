@@ -158,7 +158,7 @@ export const readOverviewMutation = (options?: Partial<Options<ReadOverviewData>
 /**
  * Reload Data
  *
- * Drop cached data, so the next request re-reads the gold layer.
+ * Drop the caller's cached data, so their next request re-reads the gold layer.
  */
 export const reloadDataMutation = (options?: Partial<Options<ReloadDataData>>): UseMutationOptions<ReloadDataResponse, DefaultError, Options<ReloadDataData>> => {
     const mutationOptions: UseMutationOptions<ReloadDataResponse, DefaultError, Options<ReloadDataData>> = {

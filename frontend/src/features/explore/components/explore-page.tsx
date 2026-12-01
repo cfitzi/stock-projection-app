@@ -14,9 +14,10 @@ import { ChipMenu } from "@/components/chip-menu";
 import { ChevronDown } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
 import { StatusIcon } from "@/components/status-icon";
-import { compact, dayLabel, monthLabel, quantity, wholeDays } from "@/lib/format";
+import { useAlerts } from "@/hooks/use-alerts";
+import { at, compact, dayLabel, monthLabel, quantity, wholeDays } from "@/lib/format";
+import { itemKey } from "@/lib/item";
 import { exploreOptions } from "@/lib/projection-api";
-import { ALERTS, statusLabel, WITHIN_RANGE } from "@/lib/status";
 
 interface Props {
   query: ProjectionQuery;
@@ -40,16 +41,14 @@ const PERIODS: readonly { value: Period; label: string }[] = [
   { value: "month", label: "Months" },
   { value: "week", label: "Weeks" },
 ];
-// How the table can be grouped: the dimension the API groups by, and its name here.
-const GROUPINGS: readonly { value: Grouping; label: string }[] = [
-  { value: "country", label: "Country" },
-  { value: "region", label: "Region" },
-  { value: "sales_area", label: "Sales area" },
-  { value: "brand", label: "Brand" },
-  { value: "therapy", label: "Therapy" },
-  { value: "product", label: "Product" },
-  { value: "segment", label: "Segment" },
-];
+
+/** How the table can be grouped, and the name of each grouping, as the API states them. */
+function groupings(context: ProjectionContext): { value: Grouping; label: string }[] {
+  return context.rules.group_by_choices.map((value) => ({
+    value,
+    label: context.dimension_labels[value] ?? value,
+  }));
+}
 /** Stock and days on hand are states at the end of a period and carry the alert colour. */
 const STATE_MEASURES: readonly Measure[] = ["closing", "doh"];
 
@@ -61,12 +60,13 @@ function figure(cell: ExploreCell, measure: Measure): string {
 }
 
 function ItemCell({ cell, measure }: { cell: ExploreCell; measure: Measure }): ReactElement {
+  const alerts = useAlerts();
   const marked = STATE_MEASURES.includes(measure);
   const negative = measure === "closing" && cell.closing <= 0;
   return (
     <td
       className={`${marked ? `c${String(cell.status)}` : ""}${negative ? " neg" : ""}`}
-      title={statusLabel(cell.status)}
+      title={alerts.label(cell.status)}
     >
       {figure(cell, measure)}
     </td>
@@ -74,9 +74,10 @@ function ItemCell({ cell, measure }: { cell: ExploreCell; measure: Measure }): R
 }
 
 function GroupCell({ cell, measure }: { cell: ExploreCell; measure: Measure }): ReactElement {
-  const flagged = STATE_MEASURES.includes(measure) && cell.status !== WITHIN_RANGE;
+  const alerts = useAlerts();
+  const flagged = STATE_MEASURES.includes(measure) && cell.status !== alerts.code("none");
   return (
-    <td title={statusLabel(cell.status)}>
+    <td title={alerts.label(cell.status)}>
       {flagged && <StatusIcon status={cell.status} size={12} />} {figure(cell, measure)}
     </td>
   );
@@ -127,7 +128,7 @@ function GroupRows({
         group.items.map((item) => (
           <tr
             className="child"
-            key={`${item.country_id}|${item.material_id}`}
+            key={itemKey(item)}
             onClick={() => {
               onOpen(item);
             }}
@@ -148,13 +149,14 @@ function GroupRows({
 }
 
 function Legend(): ReactElement {
+  const alerts = useAlerts();
   return (
     <div className="legend">
       <span>Cell colour marks the worst week in the period:</span>
-      {ALERTS.map((status) => (
+      {alerts.urgent.map((status) => (
         <span className="k center" key={status}>
           <i className={`swatch st-${String(status)}`} />
-          {statusLabel(status)}
+          {alerts.label(status)}
         </span>
       ))}
     </div>
@@ -220,15 +222,16 @@ function Table({ view, measure, byCountry, onOpen }: TableProps): ReactElement {
 }
 
 /** Everything in scope as one table: one figure at a time, grouped as the planner chooses. */
-export function ExplorePage({ query, onOpen, actions }: Props): ReactElement {
+export function ExplorePage({ query, context, onOpen, actions }: Props): ReactElement {
+  const options = groupings(context);
   const [measure, setMeasure] = useState<Measure>("closing");
   const [period, setPeriod] = useState<Period>("month");
-  const [groupBy, setGroupBy] = useState<Grouping>("country");
+  const [groupBy, setGroupBy] = useState<Grouping>(() => at(options, 0).value);
   const [onlyAttention, setOnlyAttention] = useState(false);
   const view = useQuery(
     exploreOptions({ ...query, period, group_by: groupBy, only_attention: onlyAttention }),
   );
-  const grouping = GROUPINGS.find((option) => option.value === groupBy)?.label ?? groupBy;
+  const grouping = options.find((option) => option.value === groupBy)?.label ?? groupBy;
   return (
     <>
       <div className="att-head flush">
@@ -244,7 +247,7 @@ export function ExplorePage({ query, onOpen, actions }: Props): ReactElement {
       </div>
       <div className="toolbar">
         <span className="lead">Group by</span>
-        <ChipMenu label="Group by" text={grouping} options={GROUPINGS} onSelect={setGroupBy} />
+        <ChipMenu label="Group by" text={grouping} options={options} onSelect={setGroupBy} />
         <span className="spacer" />
         <label className="toggle">
           <input

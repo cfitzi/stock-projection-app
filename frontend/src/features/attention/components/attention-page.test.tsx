@@ -11,7 +11,6 @@ function renderPage(options: { coach?: boolean; whatIfs?: string[] } = {}) {
   renderWithApi(
     <AttentionPage
       query={toQuery(standardView(context()))}
-      context={context()}
       whatIfs={new Set(options.whatIfs ?? [])}
       coach={options.coach ?? false}
       actions={<button type="button">Export to Excel</button>}

@@ -4,9 +4,9 @@ import type { ItemRef, Overview, OverviewItem } from "@/client/types.gen";
 import { ArrowRight } from "@/components/icons";
 import { StatusTag } from "@/components/status-tag";
 import { MonthsHeader, WeekStrip } from "@/features/attention/components/week-strip";
+import { useAlerts } from "@/hooks/use-alerts";
 import { at, dayLabel, days, wholeDays } from "@/lib/format";
-import { ALERTS, statusLabel, WITHIN_RANGE } from "@/lib/status";
-import { itemKey } from "@/lib/what-if";
+import { itemKey } from "@/lib/item";
 
 interface Props {
   overview: Overview;
@@ -66,15 +66,16 @@ function Row(props: {
 }
 
 function Legend(): ReactElement {
+  const alerts = useAlerts();
   return (
     <div className="legend">
       <span>Each bar is one week:</span>
-      {[...ALERTS, WITHIN_RANGE].map((status) => (
+      {[...alerts.urgent, alerts.code("none")].map((status) => (
         <span className="k" key={status}>
           <span className="strip">
             <i className={`s${String(status)}`} />
           </span>
-          {statusLabel(status)}
+          {alerts.label(status)}
         </span>
       ))}
     </div>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { statusDescription, statusLabel } from "@/lib/status";
+import { sameMembers, toggled } from "@/lib/collections";
+import { itemKey } from "@/lib/item";
+import { alertBook } from "@/lib/status";
 import { readFlag, writeFlag } from "@/lib/storage";
 import {
   changedAssumptions,
@@ -10,18 +12,35 @@ import {
   withFilter,
   withStandardAssumptions,
 } from "@/lib/view";
-import { isActive, itemKey, NO_WHAT_IF, toScenario } from "@/lib/what-if";
-import { context, GERMANY } from "@/testing/api";
+import { isActive, NO_WHAT_IF, toScenario } from "@/lib/what-if";
+import { ALERTS, context, GERMANY } from "@/testing/api";
 
 describe("status", () => {
-  it("names an alert and explains it from the rules in force", () => {
-    const rules = { ...context().rules, critical_weeks: 5, critical_share: 0.25 };
+  it("names and explains each alert the way the API states it", () => {
+    const alerts = alertBook(ALERTS);
 
-    expect(statusLabel(4)).toBe("Stockout");
-    expect(statusLabel(9)).toBe("Unknown");
-    expect(statusDescription(3, rules)).toBe("Under 25% of the minimum days on hand for 5+ weeks");
-    expect(statusDescription(4, rules)).toBe("Projected stock falls under 1 day of demand");
-    expect(statusDescription(9, rules)).toBe("");
+    expect(alerts.label(4)).toBe("Stockout");
+    expect(alerts.label(9)).toBe("Unknown");
+    expect(alerts.description(3)).toBe("Under 50% of the minimum days on hand for 2+ weeks");
+    expect(alerts.description(9)).toBe("");
+    expect(alerts.code("stockout")).toBe(4);
+    expect(alerts.urgent).toEqual([4, 3, 2, 1]);
+  });
+
+  it("refuses an alert the API does not state", () => {
+    const alerts = alertBook(ALERTS.filter((alert) => alert.key !== "stockout"));
+
+    expect(() => alerts.code("stockout")).toThrow(RangeError);
+  });
+});
+
+describe("collections", () => {
+  it("compares names in any order and toggles one in or out", () => {
+    expect(sameMembers(["a", "b"], ["b", "a"])).toBe(true);
+    expect(sameMembers(["a", "b"], ["a"])).toBe(false);
+    expect(sameMembers(["a", "b"], ["a", "c"])).toBe(false);
+    expect(toggled(["a", "b"], "a")).toEqual(["b"]);
+    expect(toggled(["a"], "b")).toEqual(["a", "b"]);
   });
 });
 

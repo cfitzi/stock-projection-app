@@ -29,6 +29,37 @@ export type Access = {
 };
 
 /**
+ * Alert
+ *
+ * An alert the projection can raise, so the frontend never repeats a code or a label.
+ *
+ * Attributes:
+ * code: The value the projection sends in ``status`` and ``worst``. A
+ * higher code is more urgent; 0 means no alert.
+ * key: The name the frontend refers to the alert by.
+ * label: The alert's name as the planner reads it.
+ * description: When the alert is raised, written from the rules in force.
+ */
+export type Alert = {
+    /**
+     * Code
+     */
+    code: number;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Key
+     */
+    key: 'none' | 'above' | 'below' | 'critical' | 'stockout';
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * Assumptions
  *
  * How the projection is calculated. Every field has the standard value as default.
@@ -546,9 +577,19 @@ export type Projection = {
 export type ProjectionContext = {
     access: Access;
     /**
+     * Alerts
+     */
+    alerts: Array<Alert>;
+    /**
      * Data Source
      */
     data_source: 'demo' | 'databricks';
+    /**
+     * Dimension Labels
+     */
+    dimension_labels: {
+        [key: string]: string;
+    };
     /**
      * Dimensions
      */
@@ -622,6 +663,10 @@ export type RuleSet = {
      * Default Weeks
      */
     default_weeks: number;
+    /**
+     * Group By Choices
+     */
+    group_by_choices: Array<'region' | 'sales_area' | 'country_cluster' | 'country' | 'affiliate_type' | 'therapy' | 'brand' | 'platform' | 'product' | 'segment'>;
     /**
      * Horizon Choices
      */
@@ -910,6 +955,8 @@ export type VersionOption = {
  * closing: Projected closing stock, unrestricted.
  * supply: Order supply counted, including supply added by hand.
  * purchase_reqs: Purchase requisitions arriving in the week.
+ * counted: All supply the projection counts: order supply, plus
+ * purchase requisitions when they are counted.
  * not_counted: Orders arriving in the week that are not counted.
  * demand: Demand consumed by the projection.
  * doh: Days on hand.
@@ -924,6 +971,10 @@ export type WeekCell = {
      * Closing
      */
     closing: number;
+    /**
+     * Counted
+     */
+    counted: number;
     /**
      * Demand
      */

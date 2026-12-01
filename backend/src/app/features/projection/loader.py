@@ -5,13 +5,14 @@ the caller's row-level security. Rows of countries the caller may not see are
 dropped again here, whatever identity the query ran as.
 """
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Hashable, Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Protocol
 
 from app.core.cache import TtlCache
 from app.core.clock import Clock
+from app.core.concurrency import gather
 from app.core.identity import Caller
 from app.core.warehouse import WarehouseError
 from app.features.projection import rules
@@ -75,6 +76,7 @@ class Base:
 class Series:
     """Forecast and policy per item and period, for one granularity and horizon."""
 
+    read_at: datetime
     forecast: Mapping[ItemKey, dict[date, ForecastRow]]
     policy: Mapping[ItemKey, dict[date, PolicyRow]]
 
@@ -87,12 +89,18 @@ class ItemInfo:
     country: Country | None
     material: Material | None
     segment: str
+    search_text: str = field(init=False)
+    """Country name, description and material number, lower case, for search."""
+
+    def __post_init__(self) -> None:
+        text = f"{self.country_name} {self.material_text} {self.key[1]}".lower()
+        object.__setattr__(self, "search_text", text)
 
     def attr(self, dimension: str) -> str:
         """Return the item's value in ``dimension``, or "Not assigned"."""
-        if dimension == "segment":
+        if dimension == rules.SEGMENT:
             return self.segment
-        holder = self.material if dimension in _MATERIAL_DIMENSIONS else self.country
+        holder = self.material if dimension in rules.MATERIAL_DIMENSIONS else self.country
         return str(getattr(holder, dimension, rules.NOT_ASSIGNED))
 
     @property
@@ -106,49 +114,56 @@ class ItemInfo:
         return self.material.material_text if self.material else rules.NOT_ASSIGNED
 
 
-_MATERIAL_DIMENSIONS = frozenset({"therapy", "brand", "platform", "product"})
-
-
 def version_sort_key(version: ForecastVersion) -> tuple[int, int, str, str]:
     """Order versions: newest month first, the local variant first within a month."""
-    month = version.version[4:10]
-    variant = version.version[11:]
     return (
-        -int(month) if month.isdigit() else 0,
-        int(variant != "local"),
-        variant,
+        -int(version.month) if version.month.isdigit() else 0,
+        int(version.variant != rules.LOCAL_VARIANT),
+        version.variant,
         version.strategy,
     )
 
 
 class Loader:
-    """Cached reads from the data source."""
+    """Cached reads from the data source.
+
+    Every key starts with the caller's email, so one caller's reload drops
+    that caller's data and nobody else's.
+    """
 
     def __init__(self, source: DataSource, clock: Clock) -> None:
         self._source = source
         self._clock = clock
         self._cache = TtlCache(clock)
 
-    def clear(self) -> None:
-        """Forget everything, so the next request re-reads gold."""
-        self._cache.clear()
+    def clear(self, caller: Caller) -> None:
+        """Forget the caller's data, so their next request re-reads gold."""
+        self._cache.clear(lambda key: isinstance(key, tuple) and key[:1] == (caller.email,))
+
+    def remember[T](self, caller: Caller, key: tuple[Hashable, ...], load: Callable[[], T]) -> T:
+        """Keep a result worked out from the caller's data as long as the data itself.
+
+        ``key`` must name the data the result was worked out from, such as
+        the ``read_at`` of the base and series it read.
+        """
+        return self._cache.get_or_load((caller.email, "derived", *key), rules.DATA_TTL, load)
 
     def entitlements(self, caller: Caller) -> Entitlements:
         """Return the countries the caller may see."""
         return self._cache.get_or_load(
-            ("access", caller.email), rules.ACCESS_TTL, lambda: self._source.entitlements(caller)
+            (caller.email, "access"), rules.ACCESS_TTL, lambda: self._source.entitlements(caller)
         )
 
     def dims(self, caller: Caller) -> Dims:
         """Return countries, materials and segments."""
         return self._cache.get_or_load(
-            ("dims", caller.email), rules.DIMS_TTL, lambda: self._source.dims(caller)
+            (caller.email, "dims"), rules.DIMS_TTL, lambda: self._source.dims(caller)
         )
 
     def versions(self, caller: Caller) -> list[ForecastVersion]:
         """Return the forecast versions on offer, the standard one first."""
         return self._cache.get_or_load(
-            ("versions", caller.email),
+            (caller.email, "versions"),
             rules.DIMS_TTL,
             lambda: sorted(self._source.versions(caller), key=version_sort_key),
         )
@@ -162,21 +177,26 @@ class Loader:
             except WarehouseError:
                 return []
 
-        return self._cache.get_or_load(("refresh", caller.email), rules.DATA_TTL, load)
+        return self._cache.get_or_load((caller.email, "refresh"), rules.DATA_TTL, load)
 
     def base(self, caller: Caller, uom: str) -> Base:
         """Return stock, orders and purchase requisitions of the caller's countries."""
 
         def load() -> Base:
             allowed = self.entitlements(caller).countries
+            stock, orders, prs = gather(
+                lambda: self._source.stock(caller, uom),
+                lambda: self._source.orders(caller, uom),
+                lambda: self._source.purchase_reqs(caller, uom),
+            )
             return Base(
                 read_at=self._clock.now(),
-                stock=_by_item(self._source.stock(caller, uom), allowed),
-                orders=_by_item(self._source.orders(caller, uom), allowed),
-                prs=_by_item(self._source.purchase_reqs(caller, uom), allowed),
+                stock=_by_item(stock, allowed),
+                orders=_by_item(orders, allowed),
+                prs=_by_item(prs, allowed),
             )
 
-        return self._cache.get_or_load(("base", caller.email, uom), rules.DATA_TTL, load)
+        return self._cache.get_or_load((caller.email, "base", uom), rules.DATA_TTL, load)
 
     def series(
         self, caller: Caller, uom: str, version: ForecastVersion, end: date, gran: Gran
@@ -185,26 +205,43 @@ class Loader:
 
         def load() -> Series:
             allowed = self.entitlements(caller).countries
+            forecast, policy = gather(
+                lambda: self._source.forecast(caller, uom, version, end, gran),
+                lambda: self._source.policy(caller, uom, end, gran),
+            )
             return Series(
-                forecast=_by_period(
-                    self._source.forecast(caller, uom, version, end, gran), allowed
-                ),
-                policy=_by_period(self._source.policy(caller, uom, end, gran), allowed),
+                read_at=self._clock.now(),
+                forecast=_by_period(forecast, allowed),
+                policy=_by_period(policy, allowed),
             )
 
-        key = ("series", caller.email, uom, version, end, gran)
+        key = (caller.email, "series", uom, version, end, gran)
         return self._cache.get_or_load(key, rules.DATA_TTL, load)
 
 
-def item_infos(base: Base, series: Series, dims: Dims) -> dict[ItemKey, ItemInfo]:
-    """List the items of the projection: everything with stock, an order or a forecast."""
-    keys = sorted({*base.stock, *base.orders, *series.forecast})
+def _segment_id(policy: Mapping[date, PolicyRow], end: date) -> str | None:
+    """Return the segment of the item's earliest policy period up to ``end`` that has one."""
+    return next(
+        (
+            policy[period].segment_id
+            for period in sorted(policy)
+            if period <= end and policy[period].segment_id
+        ),
+        None,
+    )
+
+
+def item_infos(base: Base, series: Series, dims: Dims, end: date) -> dict[ItemKey, ItemInfo]:
+    """List the items of the projection: everything with stock, an order or a forecast.
+
+    ``series`` may reach past ``end``; only forecast periods up to ``end`` make
+    an item part of the projection.
+    """
+    forecast = {key for key, rows in series.forecast.items() if any(p <= end for p in rows)}
+    keys = sorted({*base.stock, *base.orders, *forecast})
     infos = {}
     for key in keys:
-        segment_id = next(
-            (row.segment_id for row in series.policy.get(key, {}).values() if row.segment_id),
-            None,
-        )
+        segment_id = _segment_id(series.policy.get(key, {}), end)
         infos[key] = ItemInfo(
             key=key,
             country=dims.countries.get(key[0]),

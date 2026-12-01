@@ -1,6 +1,7 @@
 from datetime import date
 
 from app.features.projection.periods import (
+    covering_end,
     horizon_end,
     next_period,
     period_end,
@@ -33,3 +34,15 @@ def test_periods_run_from_today_to_the_last_one_starting_by_the_end() -> None:
 
 def test_a_horizon_in_weeks_counts_this_week() -> None:
     assert weeks_ahead(WEDNESDAY, 2) == date(2026, 12, 13)
+
+
+def test_the_covering_end_reaches_past_every_view_of_the_horizon() -> None:
+    monday = date(2026, 11, 30)
+    weeks_end = weeks_ahead(monday, 26)
+
+    month_end = covering_end(monday, 26, "Month")
+    week_end = covering_end(monday, 26, "Week")
+
+    assert month_end == date(2027, 5, 31)
+    assert week_end == date(2027, 6, 6)
+    assert weeks_end <= month_end <= week_end

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
 
+from app.features.projection import rules
+
 Gran = Literal["Week", "Month"]
 ItemKey = tuple[str, str]
 """(country id, material id): the grain of the projection."""
@@ -121,6 +123,16 @@ class ForecastVersion:
 
     version: str
     strategy: str
+
+    @property
+    def month(self) -> str:
+        """The month the version was made in, as ``yyyyMM``."""
+        return self.version[rules.VERSION_MONTH]
+
+    @property
+    def variant(self) -> str:
+        """The version's variant, such as ``local``."""
+        return self.version[rules.VERSION_VARIANT]
 
 
 @dataclass(frozen=True, slots=True)

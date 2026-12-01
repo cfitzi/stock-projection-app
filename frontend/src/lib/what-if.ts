@@ -65,8 +65,3 @@ export function toScenario(whatIf: WhatIf): Scenario | null {
     demand: weekQuantities(whatIf.demand),
   };
 }
-
-/** The key a what-if is kept under: one per country and material. */
-export function itemKey(item: { country_id: string; material_id: string }): string {
-  return `${item.country_id}|${item.material_id}`;
-}

@@ -5,6 +5,7 @@ import { ChipMenu } from "@/components/chip-menu";
 import { ChevronDown } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
 import { useDismiss } from "@/hooks/use-dismiss";
+import { toggled } from "@/lib/collections";
 import { changedAssumptions, type ViewState, withStandardAssumptions } from "@/lib/view";
 
 interface Props {
@@ -23,8 +24,22 @@ function Setting(props: { name: string; hint: string; children: ReactNode }): Re
   );
 }
 
-function toggled(statuses: string[], name: string): string[] {
-  return statuses.includes(name) ? statuses.filter((s) => s !== name) : [...statuses, name];
+type DemandBasis = ViewState["demand_basis"];
+
+// What each demand basis means, as the planner reads it. Which one is standard
+// comes from the API.
+const DEMAND_BASES: Record<DemandBasis, { label: string; meaning: string }> = {
+  policy: { label: "Policy", meaning: "policy daily demand times the days left in each period" },
+  forecast: { label: "Forecast", meaning: "the remaining forecast of the chosen version" },
+};
+
+/** Says which statuses the standard leaves out, from the status groups the API states. */
+function standardStatuses(context: ProjectionContext): string {
+  const left = context.status_groups.filter((group) => !group.counted_by_default);
+  if (left.length === 0) {
+    return "Standard: orders of every status";
+  }
+  return `Standard: every status except ${left.map((group) => group.name).join(" and ")}`;
 }
 
 function SupplyCounted({ view, context, onChange }: Props): ReactElement {
@@ -32,7 +47,7 @@ function SupplyCounted({ view, context, onChange }: Props): ReactElement {
   return (
     <div className="set">
       <b>Supply counted</b>
-      <small>Standard: confirmed and completed orders. Unconfirmed orders are left out</small>
+      <small>{standardStatuses(context)}</small>
       <div className="val">
         <button
           type="button"
@@ -74,15 +89,15 @@ function Panel({ view, context, onChange }: Props): ReactElement {
       <p className="sub">How the projection is calculated. Most people never change these.</p>
       <Setting
         name="Demand comes from"
-        hint="Standard: policy daily demand times the days left in each period"
+        hint={`Standard: ${DEMAND_BASES[context.standard.demand_basis].meaning}`}
       >
         <Segmented
           label="Demand comes from"
           value={view.demand_basis}
-          options={[
-            { value: "policy", label: "Policy" },
-            { value: "forecast", label: "Forecast" },
-          ]}
+          options={Object.entries(DEMAND_BASES).map(([value, basis]) => ({
+            value: value as DemandBasis,
+            label: basis.label,
+          }))}
           onChange={(demand_basis) => {
             onChange({ ...view, demand_basis });
           }}

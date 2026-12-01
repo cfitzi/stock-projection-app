@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 
 import type { ItemView, Projection } from "@/client/types.gen";
 import { InfoTip } from "@/components/info-tip";
-import { at, compact, dayLabel, days, weekdayLabel } from "@/lib/format";
+import { at, compact, DASH, dayLabel, days, weekdayLabel } from "@/lib/format";
 
 interface Props {
   item: ItemView;
@@ -56,7 +56,7 @@ export function StatTiles({ item, shown }: Props): ReactElement {
       <DaysOnHand shown={shown} />
       <div className="card stat">
         <div className="l">Next counted supply</div>
-        <div className="v">{supplyWeek === null ? "–" : compact(summary.next_supply_qty)}</div>
+        <div className="v">{supplyWeek === null ? DASH : compact(summary.next_supply_qty)}</div>
         <div className="caption">
           {supplyWeek === null
             ? "None in this horizon"

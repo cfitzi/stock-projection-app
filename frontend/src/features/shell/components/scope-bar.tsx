@@ -13,12 +13,12 @@ interface Props {
 
 interface FilterProps extends Props {
   dimension: string;
-  label: string;
   all: string;
 }
 
-function FilterChip({ view, context, onChange, dimension, label, all }: FilterProps): ReactElement {
+function FilterChip({ view, context, onChange, dimension, all }: FilterProps): ReactElement {
   const values = context.dimensions[dimension] ?? [];
+  const label = context.dimension_labels[dimension] ?? dimension;
   return (
     <ChipMenu<string | null>
       label={label}
@@ -47,7 +47,6 @@ export function ScopeBar({ view, context, onChange }: Props): ReactElement {
           context={context}
           onChange={onChange}
           dimension="brand"
-          label="Brand"
           all="All brands"
         />
         <span className="lead">in</span>
@@ -56,7 +55,6 @@ export function ScopeBar({ view, context, onChange }: Props): ReactElement {
           context={context}
           onChange={onChange}
           dimension="region"
-          label="Region"
           all="All regions"
         />
         <span className="lead">for the next</span>

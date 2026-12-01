@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from app.core.identity import Caller
 from app.core.warehouse import WarehouseError
 from app.features.projection import rules
 from app.features.projection.demo import DemoDataSource
-from app.features.projection.model import ForecastVersion, TableRefresh
+from app.features.projection.model import ForecastRow, ForecastVersion, Gran, TableRefresh
 from app.features.projection.service import ProjectionService
 from app.features.projection.source import AccessError
 from app.main import create_app
@@ -58,6 +58,23 @@ def test_context_states_the_rules_the_access_and_the_standard_view(demo_client: 
     ]
     assert context["versions"][0]["label"] == "202611 (demo) + Baseline"
     assert len(context["freshness"]["tables"]) == 5
+
+
+def test_context_names_every_alert_and_dimension(demo_client: TestClient) -> None:
+    context = demo_client.get(f"{API}/context").json()
+
+    assert [(a["code"], a["key"]) for a in context["alerts"]] == [
+        (rules.ALERT_NONE, "none"),
+        (rules.ALERT_ABOVE, "above"),
+        (rules.ALERT_BELOW, "below"),
+        (rules.ALERT_CRITICAL, "critical"),
+        (rules.ALERT_STOCKOUT, "stockout"),
+    ]
+    critical = context["alerts"][rules.ALERT_CRITICAL]
+    assert critical["label"] == "Critically low"
+    assert critical["description"] == "Under 50% of the minimum days on hand for 2+ weeks"
+    assert context["dimension_labels"]["sales_area"] == "Sales area"
+    assert context["rules"]["group_by_choices"][0] == "country"
 
 
 def test_overview_lists_what_needs_attention_most_urgent_first(demo_client: TestClient) -> None:
@@ -285,3 +302,91 @@ def test_the_demo_forecast_can_drive_demand(demo_client: TestClient) -> None:
     assert item["baseline"]["cells"][0]["demand"] == 24000.0
     assert [o["counted"] for o in item["orders"]].count(True) == 1
     assert date.fromisoformat(item["weeks"][0]) == date(2026, 11, 30)
+
+
+class CountingSource(DemoDataSource):
+    """Demo data that counts how often forecast and policy are read."""
+
+    reads: ClassVar[list[str]] = []
+
+    def forecast(
+        self, caller: Caller, uom: str, version: ForecastVersion, end: date, gran: Gran, /
+    ) -> list[ForecastRow]:
+        CountingSource.reads.append(f"forecast {gran}")
+        return super().forecast(caller, uom, version, end, gran)
+
+
+def test_changing_the_horizon_reads_forecast_and_policy_once(clock: FixedClock) -> None:
+    CountingSource.reads.clear()
+    client = client_on(CountingSource, clock)
+
+    weeks = [
+        len(post(client, "overview", {"scope": {"weeks": horizon}})["weeks"])
+        for horizon in rules.HORIZON_CHOICES
+    ]
+    post(client, "explore", {"period": "week", "scope": {"weeks": 26}})
+    post(client, "explore", {"period": "month", "scope": {"weeks": 26}})
+
+    assert weeks == list(rules.HORIZON_CHOICES)
+    assert CountingSource.reads == ["forecast Week", "forecast Month"]
+
+
+def test_a_horizon_past_the_offered_ones_reads_further(clock: FixedClock) -> None:
+    CountingSource.reads.clear()
+    client = client_on(CountingSource, clock)
+
+    overview = post(client, "overview", {"scope": {"weeks": rules.MAX_WEEKS}})
+
+    assert len(overview["weeks"]) == rules.MAX_WEEKS
+    assert CountingSource.reads == ["forecast Week"]
+
+
+def test_a_reload_drops_only_the_callers_own_data(
+    demo_client: TestClient, clock: FixedClock
+) -> None:
+    ann = {"X-Forwarded-Email": "ann@example.com"}
+    bob = {"X-Forwarded-Email": "bob@example.com"}
+
+    def read_at(headers: dict[str, str]) -> str:
+        response = demo_client.post(f"{API}/overview", json=STANDARD, headers=headers)
+        return str(response.json()["read_at"])
+
+    before = (read_at(ann), read_at(bob))
+    clock.moment = clock.moment.replace(minute=50)
+
+    reloaded = demo_client.post(f"{API}/reload", json={}, headers=ann).json()
+
+    assert reloaded["reloaded_at"].startswith("2026-11-30T08:50")
+    assert read_at(ann) != before[0]
+    assert read_at(bob) == before[1]
+
+
+def test_a_what_if_can_count_other_statuses(demo_client: TestClient) -> None:
+    query = example(demo_client)
+
+    item = post(demo_client, "item", {**query, "scenario": {"statuses": [rules.UNCONFIRMED]}})
+
+    unconfirmed = [o for o in item["orders"] if o["status_group"] == rules.UNCONFIRMED]
+    assert unconfirmed
+    assert all(o["what_if_counted"] for o in unconfirmed)
+    assert item["what_if"]["cells"][0]["counted"] == item["what_if"]["cells"][0]["supply"]
+
+
+def test_explore_can_group_by_segment(demo_client: TestClient) -> None:
+    view = post(demo_client, "explore", {**STANDARD, "group_by": "segment"})
+
+    assert [group["name"] for group in view["groups"]] == ["Segment A"]
+
+
+def test_a_projection_is_worked_out_again_after_midnight(
+    demo_client: TestClient, clock: FixedClock
+) -> None:
+    clock.moment = clock.moment.replace(hour=23, minute=50)
+    query = example(demo_client)
+    monday = post(demo_client, "item", query)["baseline"]["cells"][0]["demand"]
+
+    clock.moment += timedelta(minutes=15)
+    tuesday = post(demo_client, "item", query)["baseline"]["cells"][0]["demand"]
+
+    # Same data, still inside its cache time; one day less of this week is left.
+    assert tuesday == pytest.approx(monday * 6 / 7)
