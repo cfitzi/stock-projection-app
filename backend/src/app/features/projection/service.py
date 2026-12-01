@@ -212,7 +212,10 @@ class ProjectionService:
             rules.DEFAULT_GROUPS if assumptions.statuses is None else assumptions.statuses
         )
         data = (assumptions.uom, version, gran, base.read_at, series.read_at)
-        question = (last, opts.include_pr, opts.demand_from_forecast, statuses)
+        # The business date belongs in the question: the projection counts
+        # demand from today and drops orders by how overdue they are today,
+        # while the data and the horizon end can stay the same across midnight.
+        question = (day, last, opts.include_pr, opts.demand_from_forecast, statuses)
         return Frame(
             opts=opts,
             statuses=statuses,

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from typing import Any, ClassVar
 
@@ -376,3 +376,17 @@ def test_explore_can_group_by_segment(demo_client: TestClient) -> None:
     view = post(demo_client, "explore", {**STANDARD, "group_by": "segment"})
 
     assert [group["name"] for group in view["groups"]] == ["Segment A"]
+
+
+def test_a_projection_is_worked_out_again_after_midnight(
+    demo_client: TestClient, clock: FixedClock
+) -> None:
+    clock.moment = clock.moment.replace(hour=23, minute=50)
+    query = example(demo_client)
+    monday = post(demo_client, "item", query)["baseline"]["cells"][0]["demand"]
+
+    clock.moment += timedelta(minutes=15)
+    tuesday = post(demo_client, "item", query)["baseline"]["cells"][0]["demand"]
+
+    # Same data, still inside its cache time; one day less of this week is left.
+    assert tuesday == pytest.approx(monday * 6 / 7)
