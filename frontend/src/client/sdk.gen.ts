@@ -91,7 +91,7 @@ export const readOverview = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Reload Data
  *
- * Drop cached data, so the next request re-reads the gold layer.
+ * Drop the caller's cached data, so their next request re-reads the gold layer.
  */
 export const reloadData = <ThrowOnError extends boolean = false>(options?: Options<ReloadDataData, ThrowOnError>): RequestResult<ReloadDataResponses, unknown, ThrowOnError> => (options?.client ?? client).post<ReloadDataResponses, unknown, ThrowOnError>({ url: '/api/v1/projection/reload', ...options });
 

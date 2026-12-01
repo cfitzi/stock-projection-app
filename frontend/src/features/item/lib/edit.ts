@@ -1,11 +1,11 @@
 import type { ItemView, OrderView } from "@/client/types.gen";
-import { addDays, at, weekIndex } from "@/lib/format";
+import { sameMembers, toggled } from "@/lib/collections";
+import { addDays, at, DAYS_PER_WEEK, weekIndex } from "@/lib/format";
 import type { OrderChange, WhatIf } from "@/lib/what-if";
 
 // Every way a planner can change a what-if. Each function returns a new
 // what-if and never keeps a change that puts a value back to live data.
 
-const DAYS_PER_WEEK = 7;
 const SAME = 0.5;
 
 function without<T>(map: Record<string, T>, key: string): Record<string, T> {
@@ -18,10 +18,6 @@ function withOrder(whatIf: WhatIf, key: string, change: OrderChange): WhatIf {
   return { ...whatIf, orders };
 }
 
-function sameSet(left: readonly string[], right: readonly string[]): boolean {
-  return [...left].sort().join("|") === [...right].sort().join("|");
-}
-
 /** Changes demand in every week by a percentage. */
 export function setDemandPct(whatIf: WhatIf, demandPct: number): WhatIf {
   return { ...whatIf, demandPct };
@@ -29,9 +25,8 @@ export function setDemandPct(whatIf: WhatIf, demandPct: number): WhatIf {
 
 /** Counts, or stops counting, the orders of one status group. */
 export function toggleStatus(whatIf: WhatIf, name: string, live: readonly string[]): WhatIf {
-  const now = whatIf.statuses ?? live;
-  const next = now.includes(name) ? now.filter((status) => status !== name) : [...now, name];
-  return { ...whatIf, statuses: sameSet(next, live) ? null : next };
+  const next = toggled(whatIf.statuses ?? live, name);
+  return { ...whatIf, statuses: sameMembers(next, live) ? null : next };
 }
 
 function omit(change: OrderChange | undefined, part: keyof OrderChange): OrderChange {

@@ -4,7 +4,7 @@ import type { ItemView, Projection, WeekCell } from "@/client/types.gen";
 import { Pencil } from "@/components/icons";
 import { EditableCell } from "@/features/item/components/editable-cell";
 import { countWeek, fillDemand, typeDemand, typeSupply } from "@/features/item/lib/edit";
-import { at, compact, dayLabel, parseQuantity, quantity, wholeDays } from "@/lib/format";
+import { at, compact, DASH, dayLabel, parseQuantity, quantity, wholeDays } from "@/lib/format";
 import type { WhatIf } from "@/lib/what-if";
 
 interface Props {
@@ -128,7 +128,7 @@ function NotCounted({ item, shown, whatIf, onWhatIf }: Props): ReactElement {
               <span className="cta">Count it</span>
             </button>
           ) : (
-            "–"
+            DASH
           )}
         </td>
       ))}

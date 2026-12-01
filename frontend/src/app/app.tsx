@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useMemo, useState } from "react";
 
 import { getProjectionContextOptions } from "@/client/@tanstack/react-query.gen";
 import type { Overview, ProjectionContext } from "@/client/types.gen";
@@ -12,11 +12,14 @@ import { Freshness } from "@/features/shell/components/freshness";
 import { ScopeBar } from "@/features/shell/components/scope-bar";
 import { Search } from "@/features/shell/components/search";
 import { TopBar } from "@/features/shell/components/top-bar";
+import { AlertsContext } from "@/hooks/use-alerts";
 import { at } from "@/lib/format";
+import { itemKey } from "@/lib/item";
 import { overviewOptions } from "@/lib/projection-api";
+import { alertBook } from "@/lib/status";
 import { readFlag, writeFlag } from "@/lib/storage";
 import { standardView, toQuery, type ViewState } from "@/lib/view";
-import { isActive, itemKey, NO_WHAT_IF, type WhatIf } from "@/lib/what-if";
+import { isActive, NO_WHAT_IF, type WhatIf } from "@/lib/what-if";
 
 const COACH_SEEN = "stock-projection.coach-seen";
 
@@ -74,7 +77,7 @@ function Pages({ context, view, screen, overview, onScreen, onOpen }: PagesProps
         uom={view.uom}
         whatIf={whatIfs[key] ?? NO_WHAT_IF}
         onWhatIf={(whatIf) => {
-          setWhatIfs({ ...whatIfs, [key]: whatIf });
+          setWhatIfs((current) => ({ ...current, [key]: whatIf }));
         }}
         onBack={() => {
           onScreen({ name: "attention" });
@@ -90,7 +93,6 @@ function Pages({ context, view, screen, overview, onScreen, onOpen }: PagesProps
   return (
     <AttentionPage
       query={query}
-      context={context}
       whatIfs={new Set(active.map(([key]) => key))}
       coach={coach}
       onDismissCoach={() => {
@@ -112,6 +114,7 @@ function Workspace({ context }: { context: ProjectionContext }): ReactElement {
   const [screen, setScreen] = useState<Screen>({ name: "attention" });
   const query = toQuery(view);
   const overview = useQuery(overviewOptions(query));
+  const alerts = useMemo(() => alertBook(context.alerts), [context.alerts]);
   const open = (item: Target): void => {
     setScreen({
       name: "item",
@@ -120,7 +123,7 @@ function Workspace({ context }: { context: ProjectionContext }): ReactElement {
     window.scrollTo(0, 0);
   };
   return (
-    <>
+    <AlertsContext value={alerts}>
       <TopBar
         screen={screen.name === "explore" ? "explore" : "attention"}
         attention={overview.data?.items.length ?? null}
@@ -154,7 +157,7 @@ function Workspace({ context }: { context: ProjectionContext }): ReactElement {
           Demo data. Not connected to the gold layer.
         </div>
       )}
-    </>
+    </AlertsContext>
   );
 }
 

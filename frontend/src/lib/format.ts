@@ -16,11 +16,14 @@ const MONTHS = [
 ] as const;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MS_PER_DAY = 86_400_000;
-const DAYS_PER_WEEK = 7;
+/** Days in a week. */
+export const DAYS_PER_WEEK = 7;
 const THOUSAND = 1_000;
 const MILLION = 1_000_000;
-const MINUS = "−";
-const DASH = "–";
+/** The minus sign, not a hyphen. */
+export const MINUS = "−";
+/** What the app writes where there is no figure. */
+export const DASH = "–";
 
 /** Returns the element at `index`, or throws: for positions the data guarantees. */
 export function at<T>(items: readonly T[], index: number): T {

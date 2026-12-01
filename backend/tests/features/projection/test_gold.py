@@ -100,7 +100,10 @@ def test_dims_are_keyed_by_id_and_missing_names_are_not_assigned() -> None:
     assert dims.countries["DE"].sales_area == rules.NOT_ASSIGNED
     assert dims.materials["7000001"].brand == "Wegovy"
     assert dims.segments == {"1": "A"}
-    assert warehouse.asked[1][1] == {"fg": rules.FINISHED_GOODS_PATTERN}
+    materials = next(
+        params for statement, params, _ in warehouse.asked if "dim_material" in statement
+    )
+    assert materials == {"fg": rules.FINISHED_GOODS_PATTERN}
 
 
 def test_versions_and_refresh_times_are_read_with_the_rules_as_parameters() -> None:

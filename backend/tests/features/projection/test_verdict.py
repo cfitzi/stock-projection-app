@@ -3,7 +3,8 @@ from datetime import date, timedelta
 import pytest
 
 from app.features.projection.engine import Cell
-from app.features.projection.verdict import compact, day_label, summarise
+from app.features.projection.format import compact, day_label
+from app.features.projection.verdict import summarise
 
 MONDAY = date(2026, 11, 30)
 
@@ -35,7 +36,14 @@ def cells(*closings: float, supply_at: int | None = None) -> list[Cell]:
 
 @pytest.mark.parametrize(
     ("value", "text"),
-    [(950.0, "950"), (12400.0, "12.4k"), (64000.0, "64k"), (3100000.0, "3.1m"), (-1500.0, "-1.5k")],
+    [
+        (950.0, "950"),
+        (12400.0, "12.4k"),
+        (64000.0, "64k"),
+        (3100000.0, "3.1m"),
+        (3000000.0, "3m"),
+        (-1500.0, "\u22121.5k"),
+    ],
 )
 def test_quantities_are_written_compactly(value: float, text: str) -> None:
     assert compact(value) == text

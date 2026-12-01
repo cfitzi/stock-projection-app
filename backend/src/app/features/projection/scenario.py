@@ -26,6 +26,24 @@ def _edited(line: SupplyLine, edit: OrderEdit) -> SupplyLine:
     )
 
 
+def edit_lines(lines: Sequence[SupplyLine], today: date, scenario: Scenario) -> list[SupplyLine]:
+    """Apply the what-if's order edits to classified lines and add the supply typed by hand."""
+    edits = {edit.key: edit for edit in scenario.orders}
+    edited = [_edited(line, edits[line.key]) if line.key in edits else line for line in lines]
+    edited.extend(
+        SupplyLine(
+            key=f"manual|{index}",
+            status_group=rules.MANUAL,
+            arrival_date=max(period_start(change.week, "Week"), today),
+            qty=change.qty,
+            include=True,
+            reason="",
+        )
+        for index, change in enumerate(scenario.supply)
+    )
+    return edited
+
+
 def scenario_lines(
     orders: Sequence[OrderRow],
     stock: Sequence[StockRow],
@@ -37,25 +55,11 @@ def scenario_lines(
 
     The what-if may change which status groups count, leave single orders out
     or bring them in, move their arrival, and add or remove supply in a week.
+    When it keeps the status groups, ``edit_lines`` on the live lines gives the
+    same answer without classifying the orders again.
     """
     counted = statuses if scenario.statuses is None else scenario.statuses
-    edits = {edit.key: edit for edit in scenario.orders}
-    lines = [
-        _edited(line, edits[line.key]) if line.key in edits else line
-        for line in classify_orders(orders, stock, counted, today)
-    ]
-    lines.extend(
-        SupplyLine(
-            key=f"manual|{index}",
-            status_group=rules.MANUAL,
-            arrival_date=max(period_start(change.week, "Week"), today),
-            qty=change.qty,
-            include=True,
-            reason="",
-        )
-        for index, change in enumerate(scenario.supply)
-    )
-    return lines
+    return edit_lines(classify_orders(orders, stock, counted, today), today, scenario)
 
 
 def scenario_options(opts: RunOptions, scenario: Scenario) -> RunOptions:

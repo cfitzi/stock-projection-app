@@ -35,6 +35,42 @@
         "title": "Access",
         "type": "object"
       },
+      "Alert": {
+        "description": "An alert the projection can raise, so the frontend never repeats a code or a label.\n\nAttributes:\n    code: The value the projection sends in ``status`` and ``worst``. A\n        higher code is more urgent; 0 means no alert.\n    key: The name the frontend refers to the alert by.\n    label: The alert's name as the planner reads it.\n    description: When the alert is raised, written from the rules in force.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "none",
+              "above",
+              "below",
+              "critical",
+              "stockout"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "key",
+          "label",
+          "description"
+        ],
+        "title": "Alert",
+        "type": "object"
+      },
       "Assumptions": {
         "description": "How the projection is calculated. Every field has the standard value as default.\n\nAttributes:\n    uom: Unit of measure of all quantities.\n    demand_basis: ``policy`` = effective daily demand times the days left\n        in each period; ``forecast`` = remaining forecast of the version.\n    statuses: Order status groups that count as supply. ``None`` means the\n        standard set: confirmed and completed orders.\n    include_purchase_reqs: Whether purchase requisitions count as supply.\n    forecast_version: Forecast version, or ``None`` for the latest.\n    forecast_strategy: Forecast strategy that goes with the version.",
         "properties": {
@@ -869,6 +905,13 @@
           "access": {
             "$ref": "#/components/schemas/Access"
           },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
           "data_source": {
             "enum": [
               "demo",
@@ -876,6 +919,27 @@
             ],
             "title": "Data Source",
             "type": "string"
+          },
+          "dimension_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "region",
+                "sales_area",
+                "country_cluster",
+                "country",
+                "affiliate_type",
+                "therapy",
+                "brand",
+                "platform",
+                "product",
+                "segment"
+              ]
+            },
+            "title": "Dimension Labels",
+            "type": "object"
           },
           "dimensions": {
             "additionalProperties": {
@@ -935,9 +999,11 @@
           "today",
           "rules",
           "access",
+          "alerts",
           "status_groups",
           "versions",
           "dimensions",
+          "dimension_labels",
           "standard",
           "freshness"
         ],
@@ -994,6 +1060,25 @@
           "default_weeks": {
             "title": "Default Weeks",
             "type": "integer"
+          },
+          "group_by_choices": {
+            "items": {
+              "enum": [
+                "region",
+                "sales_area",
+                "country_cluster",
+                "country",
+                "affiliate_type",
+                "therapy",
+                "brand",
+                "platform",
+                "product",
+                "segment"
+              ],
+              "type": "string"
+            },
+            "title": "Group By Choices",
+            "type": "array"
           },
           "horizon_choices": {
             "items": {
@@ -1052,7 +1137,8 @@
           "max_demand_pct",
           "uoms",
           "refresh_minutes",
-          "manual_group"
+          "manual_group",
+          "group_by_choices"
         ],
         "title": "RuleSet",
         "type": "object"
@@ -1430,10 +1516,14 @@
         "type": "object"
       },
       "WeekCell": {
-        "description": "The projection of one item in one week.\n\nAttributes:\n    closing: Projected closing stock, unrestricted.\n    supply: Order supply counted, including supply added by hand.\n    purchase_reqs: Purchase requisitions arriving in the week.\n    not_counted: Orders arriving in the week that are not counted.\n    demand: Demand consumed by the projection.\n    doh: Days on hand.\n    min_doh: Policy minimum in days.\n    max_doh: Policy maximum in days.\n    pol_min: Policy minimum as a quantity.\n    pol_max: Policy maximum as a quantity.\n    status: Alert code, 0 (none) to 4 (stockout).",
+        "description": "The projection of one item in one week.\n\nAttributes:\n    closing: Projected closing stock, unrestricted.\n    supply: Order supply counted, including supply added by hand.\n    purchase_reqs: Purchase requisitions arriving in the week.\n    counted: All supply the projection counts: order supply, plus\n        purchase requisitions when they are counted.\n    not_counted: Orders arriving in the week that are not counted.\n    demand: Demand consumed by the projection.\n    doh: Days on hand.\n    min_doh: Policy minimum in days.\n    max_doh: Policy maximum in days.\n    pol_min: Policy minimum as a quantity.\n    pol_max: Policy maximum as a quantity.\n    status: Alert code, 0 (none) to 4 (stockout).",
         "properties": {
           "closing": {
             "title": "Closing",
+            "type": "number"
+          },
+          "counted": {
+            "title": "Counted",
             "type": "number"
           },
           "demand": {
@@ -1516,6 +1606,7 @@
           "closing",
           "supply",
           "purchase_reqs",
+          "counted",
           "not_counted",
           "demand",
           "doh",
@@ -1771,7 +1862,7 @@
     },
     "/api/v1/projection/reload": {
       "post": {
-        "description": "Drop cached data, so the next request re-reads the gold layer.",
+        "description": "Drop the caller's cached data, so their next request re-reads the gold layer.",
         "operationId": "reload_data",
         "responses": {
           "200": {

@@ -4,6 +4,7 @@ import type {
   StandardView,
   VersionOption,
 } from "@/client/types.gen";
+import { sameMembers } from "@/lib/collections";
 
 /** What the planner is looking at: the scope, the horizon and the assumptions. */
 export interface ViewState extends StandardView {
@@ -40,7 +41,7 @@ export function changedAssumptions(view: ViewState, context: ProjectionContext):
     view.include_purchase_reqs === standard.include_purchase_reqs,
     view.version?.version === standard.version?.version &&
       view.version?.strategy === standard.version?.strategy,
-    [...view.statuses].sort().join("|") === [...standard.statuses].sort().join("|"),
+    sameMembers(view.statuses, standard.statuses),
   ];
   return same.filter((match) => !match).length;
 }

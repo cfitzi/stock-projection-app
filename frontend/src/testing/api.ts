@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import type {
+  Alert,
   ExploreQuery,
   ExploreView,
   ItemQuery,
@@ -34,6 +35,39 @@ export const FRANCE: ItemRef = {
   material_text: "Wegovy 2.4 mg FlexTouch",
 };
 
+export const ALERTS: Alert[] = [
+  {
+    code: 0,
+    key: "none",
+    label: "Within range",
+    description: "Inside the policy range for the whole horizon",
+  },
+  {
+    code: 1,
+    key: "above",
+    label: "Above maximum",
+    description: "Over the maximum days on hand for 4+ weeks",
+  },
+  {
+    code: 2,
+    key: "below",
+    label: "Below minimum",
+    description: "Under the minimum days on hand for 3+ weeks",
+  },
+  {
+    code: 3,
+    key: "critical",
+    label: "Critically low",
+    description: "Under 50% of the minimum days on hand for 2+ weeks",
+  },
+  {
+    code: 4,
+    key: "stockout",
+    label: "Stockout",
+    description: "Projected stock falls under 1 day of demand",
+  },
+];
+
 export function context(overrides: Partial<ProjectionContext> = {}): ProjectionContext {
   return {
     data_source: "databricks",
@@ -53,7 +87,17 @@ export function context(overrides: Partial<ProjectionContext> = {}): ProjectionC
       uoms: ["u1", "u3"],
       refresh_minutes: 30,
       manual_group: "Manual adjustment",
+      group_by_choices: [
+        "country",
+        "region",
+        "sales_area",
+        "brand",
+        "therapy",
+        "product",
+        "segment",
+      ],
     },
+    alerts: ALERTS,
     access: {
       email: "pia.larsen@example.com",
       countries: 10,
@@ -70,6 +114,15 @@ export function context(overrides: Partial<ProjectionContext> = {}): ProjectionC
       { version: "OMP-202610-local", strategy: "Base", label: "202610 (local) + Base" },
     ],
     dimensions: { brand: ["Ozempic", "Wegovy"], region: ["Region EUCAN", "Region NAO"] },
+    dimension_labels: {
+      region: "Region",
+      sales_area: "Sales area",
+      country: "Country",
+      therapy: "Therapy",
+      brand: "Brand",
+      product: "Product",
+      segment: "Segment",
+    },
     standard: {
       filters: { region: ["Region EUCAN"], brand: ["Wegovy"] },
       weeks: 26,
@@ -119,10 +172,13 @@ export function overview(overrides: Partial<Overview> = {}): Overview {
 }
 
 function cell(overrides: Partial<WeekCell>): WeekCell {
+  const supply = overrides.supply ?? 0;
+  const purchaseReqs = overrides.purchase_reqs ?? 0;
   return {
     closing: 0,
-    supply: 0,
-    purchase_reqs: 0,
+    supply,
+    purchase_reqs: purchaseReqs,
+    counted: supply + purchaseReqs,
     not_counted: 0,
     demand: 24000,
     doh: 0,

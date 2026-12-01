@@ -15,8 +15,8 @@ import {
   stockScale,
   weekAt,
 } from "@/features/item/lib/chart-geometry";
+import { useAlerts } from "@/hooks/use-alerts";
 import { at, compact, dayLabel, isoWeek, quantity, wholeDays } from "@/lib/format";
-import { STOCKOUT } from "@/lib/status";
 
 interface Props {
   item: ItemView;
@@ -26,6 +26,8 @@ interface Props {
 
 const LABEL_EVERY = 2;
 const BAR_SHARE = 0.32;
+// The tooltip stays this far from the right edge, in percent of the chart width.
+const TIP_MAX_LEFT_PCT = 78;
 
 function Grid({ scale }: { scale: Scale }): ReactElement {
   const right = CHART.width - CHART.right;
@@ -82,9 +84,10 @@ function WeekLabels({ weeks, scale }: { weeks: string[]; scale: Scale }): ReactE
   );
 }
 
+// Counted supply is the API's figure: orders, plus purchase requisitions when they count.
+const counted = (cell: WeekCell): number => cell.counted;
+
 function Flows({ item, shown, scale }: Props & { scale: Scale }): ReactElement {
-  const counted = (cell: WeekCell): number =>
-    cell.supply + (item.purchase_reqs_counted ? cell.purchase_reqs : 0);
   const y = flowScale(shown.cells, counted);
   const width = Math.max(4, Math.min(11, scale.slot * BAR_SHARE));
   return (
@@ -130,10 +133,12 @@ function Flows({ item, shown, scale }: Props & { scale: Scale }): ReactElement {
   );
 }
 
-function Tip({ item, shown, week }: Props & { week: number }): ReactElement {
+function Tip({ item, shown, week, scale }: Props & { week: number; scale: Scale }): ReactElement {
   const cell = at(shown.cells, week);
   const live = at(item.baseline.cells, week);
-  const left = `${String(Math.min(78, ((CHART.left + (week + 1) * ((CHART.width - CHART.left - CHART.right) / shown.cells.length)) / CHART.width) * 100))}%`;
+  // Just right of the week's slot.
+  const right = scale.x(week) + scale.slot / 2;
+  const left = `${String(Math.min(TIP_MAX_LEFT_PCT, (right / CHART.width) * 100))}%`;
   return (
     <div className="tip" style={{ display: "block", left, top: 18 }} role="status">
       <b>
@@ -207,6 +212,8 @@ function Keys({ whatIf }: { whatIf: boolean }): ReactElement {
 
 /** Projected stock against the policy range, with supply and demand per week below. */
 export function StockChart({ item, shown }: Props): ReactElement {
+  const alerts = useAlerts();
+  const stockout = alerts.code("stockout");
   const [hovered, setHovered] = useState<number | null>(null);
   const whatIf = item.what_if !== null;
   const scale = stockScale([shown.cells, item.baseline.cells]);
@@ -252,7 +259,7 @@ export function StockChart({ item, shown }: Props): ReactElement {
           )}
           <path className="stock" d={linePath(closing, scale)} />
           {shown.cells.map((cell, week) =>
-            cell.status === STOCKOUT ? (
+            cell.status === stockout ? (
               <circle
                 key={at(item.weeks, week)}
                 className="out"
@@ -274,7 +281,7 @@ export function StockChart({ item, shown }: Props): ReactElement {
           )}
         </svg>
         <Flows item={item} shown={shown} scale={scale} />
-        {hovered !== null && <Tip item={item} shown={shown} week={hovered} />}
+        {hovered !== null && <Tip item={item} shown={shown} week={hovered} scale={scale} />}
       </div>
     </div>
   );

@@ -131,6 +131,7 @@ def test_the_connector_is_opened_for_the_right_identity(
 ) -> None:
     seen: dict[str, Any] = {}
     monkeypatch.setattr(warehouse, "Config", FakeConfig)
+    warehouse._workspace_config.cache_clear()
     monkeypatch.setattr(
         "databricks.sql.connect", lambda **kwargs: seen.update(kwargs) or "connection"
     )
@@ -145,3 +146,21 @@ def test_the_connector_is_opened_for_the_right_identity(
     assert seen["query_tags"] == {"app": warehouse.APP_TAG, "auth": auth}
     assert seen.get("access_token") == token
     assert ("credentials_provider" in seen) == (token is None)
+
+
+def test_the_workspace_configuration_is_resolved_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[FakeConfig] = []
+
+    def config() -> FakeConfig:
+        built.append(FakeConfig())
+        return built[-1]
+
+    monkeypatch.setattr(warehouse, "Config", config)
+    warehouse._workspace_config.cache_clear()
+    monkeypatch.setattr("databricks.sql.connect", lambda **_kwargs: "connection")
+
+    for token in ("user-token", None, None):
+        warehouse.open_connection(ConnectionRequest(warehouse_id="wh-1", user_token=token))
+
+    assert len(built) == 1
+    warehouse._workspace_config.cache_clear()

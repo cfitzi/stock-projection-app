@@ -43,3 +43,13 @@ def horizon_end(today: date, end: date, gran: Gran) -> date:
 def weeks_ahead(today: date, weeks: int) -> date:
     """Return the last day of a horizon of ``weeks`` weeks, counting this week."""
     return period_start(today, "Week") + timedelta(days=DAYS_PER_WEEK * weeks - 1)
+
+
+def covering_end(today: date, weeks: int, gran: Gran) -> date:
+    """Return the last day any view of a ``weeks``-week horizon reads at ``gran``.
+
+    A monthly view runs to the end of the month that holds the horizon's last
+    day, and works out its alerts on the weeks up to the end of that month.
+    """
+    month_end = horizon_end(today, weeks_ahead(today, weeks), "Month")
+    return month_end if gran == "Month" else horizon_end(today, month_end, "Week")

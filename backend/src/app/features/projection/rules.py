@@ -13,9 +13,9 @@ from datetime import timedelta
 from typing import Final, Literal, get_args
 
 # ------------------------------------------------------------------ data scope
-GOLD_SCHEMA: Final = "psq_supply_chain_gold.scct"
 GOLD_CATALOG: Final = "psq_supply_chain_gold"
 GOLD_SCHEMA_NAME: Final = "scct"
+GOLD_SCHEMA: Final = f"{GOLD_CATALOG}.{GOLD_SCHEMA_NAME}"
 FINISHED_GOODS_PATTERN: Final = r"^7[0-9]{6}$"
 """Finished goods only: 7-digit materials starting with 7."""
 Uom = Literal["u1", "u3"]
@@ -32,6 +32,12 @@ STOCK_WINDOW_DAYS: Final = 45
 FORECAST_MONTHS_BACK: Final = 3
 """Forecast versions of this many past months are offered."""
 FORECAST_VERSION_PATTERN: Final = "^OMP-[0-9]+-"
+VERSION_MONTH: Final = slice(4, 10)
+"""Where a version name holds its month: ``OMP-202611-local`` -> ``202611``."""
+VERSION_VARIANT: Final = slice(11, None)
+"""Where a version name holds its variant: ``OMP-202611-local`` -> ``local``."""
+LOCAL_VARIANT: Final = "local"
+"""The variant offered first within a month."""
 FORECAST_BASE_EVENTS: Final = "Base"
 
 # ---------------------------------------------------------- orders and supply
@@ -41,8 +47,16 @@ COMPLETED_CATEGORY: Final = 11
 STALE_DAYS: Final = 60
 """Open orders more than this many days overdue are not counted as supply."""
 
-COMPLETED: Final = "Completed (50)"
 UNCONFIRMED: Final = "Unconfirmed Orders (10)"
+OUTSIDE_PRODUCTION: Final = "Outside Production (12)"
+NOT_PRODUCED: Final = "Not Produced (16)"
+RELEASED: Final = "Released to Production (17-20)"
+PRODUCED_NOT_RELEASED: Final = "Produced Not Released (21)"
+PRODUCED_RELEASED: Final = "Produced Released (22)"
+SHIPMENT_BOOKED: Final = "Shipment booked (30)"
+IN_TRANSIT: Final = "In transit (50)"
+REPACK: Final = "Repack ongoing (50)"
+COMPLETED: Final = "Completed (50)"
 MANUAL: Final = "Manual adjustment"
 OTHER: Final = "Other"
 NOT_ASSIGNED: Final = "Not assigned"
@@ -51,27 +65,27 @@ NOT_ASSIGNED: Final = "Not assigned"
 STATUS_GROUPS: Final[dict[int, str]] = {
     1: UNCONFIRMED,
     14: UNCONFIRMED,
-    2: "Outside Production (12)",
-    3: "Not Produced (16)",
-    4: "Released to Production (17-20)",
-    5: "Released to Production (17-20)",
-    6: "Released to Production (17-20)",
-    7: "Produced Not Released (21)",
-    8: "Produced Released (22)",
-    9: "Shipment booked (30)",
-    10: "In transit (50)",
-    12: "Repack ongoing (50)",
+    2: OUTSIDE_PRODUCTION,
+    3: NOT_PRODUCED,
+    4: RELEASED,
+    5: RELEASED,
+    6: RELEASED,
+    7: PRODUCED_NOT_RELEASED,
+    8: PRODUCED_RELEASED,
+    9: SHIPMENT_BOOKED,
+    10: IN_TRANSIT,
+    12: REPACK,
     COMPLETED_CATEGORY: COMPLETED,
 }
 CONFIRMED_GROUPS: Final[tuple[str, ...]] = (
-    "Outside Production (12)",
-    "Not Produced (16)",
-    "Released to Production (17-20)",
-    "Produced Not Released (21)",
-    "Produced Released (22)",
-    "Shipment booked (30)",
-    "In transit (50)",
-    "Repack ongoing (50)",
+    OUTSIDE_PRODUCTION,
+    NOT_PRODUCED,
+    RELEASED,
+    PRODUCED_NOT_RELEASED,
+    PRODUCED_RELEASED,
+    SHIPMENT_BOOKED,
+    IN_TRANSIT,
+    REPACK,
 )
 STATUS_OPTIONS: Final[tuple[str, ...]] = (UNCONFIRMED, *CONFIRMED_GROUPS, COMPLETED, OTHER)
 """Every status group, from the earliest stage of an order to the latest."""
@@ -108,6 +122,15 @@ ALERT_BELOW: Final = 2
 ALERT_CRITICAL: Final = 3
 ALERT_STOCKOUT: Final = 4
 ALERT_CODES: Final = (ALERT_NONE, ALERT_ABOVE, ALERT_BELOW, ALERT_CRITICAL, ALERT_STOCKOUT)
+AlertKey = Literal["none", "above", "below", "critical", "stockout"]
+# Alert code -> the name the frontend refers to it by, and the label it shows.
+ALERTS: Final[dict[int, tuple[AlertKey, str]]] = {
+    ALERT_NONE: ("none", "Within range"),
+    ALERT_ABOVE: ("above", "Above maximum"),
+    ALERT_BELOW: ("below", "Below minimum"),
+    ALERT_CRITICAL: ("critical", "Critically low"),
+    ALERT_STOCKOUT: ("stockout", "Stockout"),
+}
 
 STOCKOUT_DEMAND_DAYS: Final = 1.0
 """Stockout: closing stock is below this many days of average daily demand."""
@@ -126,8 +149,57 @@ MAX_WEEKS: Final = 104
 DEFAULT_WEEKS: Final = 26
 HORIZON_CHOICES: Final = (13, 26, 52)
 """Horizons, in weeks, offered in the scope bar."""
+SERIES_WEEKS: Final = max(HORIZON_CHOICES)
+"""Forecast and policy are read at least this far ahead, so moving between the
+offered horizons reads nothing again. Longer horizons read up to ``MAX_WEEKS``."""
 MIN_DEMAND_PCT: Final = -100.0
 MAX_DEMAND_PCT: Final = 500.0
+
+# ------------------------------------------------------------------ dimensions
+Dimension = Literal[
+    "region",
+    "sales_area",
+    "country_cluster",
+    "country",
+    "affiliate_type",
+    "therapy",
+    "brand",
+    "platform",
+    "product",
+    "segment",
+]
+DIMENSION_LABELS: Final[dict[Dimension, str]] = {
+    "region": "Region",
+    "sales_area": "Sales area",
+    "country_cluster": "Country cluster",
+    "country": "Country",
+    "affiliate_type": "Affiliate type",
+    "therapy": "Therapy",
+    "brand": "Brand",
+    "platform": "Platform",
+    "product": "Product",
+    "segment": "Segment",
+}
+COUNTRY_DIMENSIONS: Final[frozenset[Dimension]] = frozenset(
+    {"region", "sales_area", "country_cluster", "country", "affiliate_type"}
+)
+"""Dimensions read from the country: each is a field of ``model.Country``."""
+MATERIAL_DIMENSIONS: Final[frozenset[Dimension]] = frozenset(
+    {"therapy", "brand", "platform", "product"}
+)
+"""Dimensions read from the material: each is a field of ``model.Material``."""
+SEGMENT: Final = "segment"
+"""The one dimension read from the inventory policy."""
+GROUP_BY_CHOICES: Final[tuple[Dimension, ...]] = (
+    "country",
+    "region",
+    "sales_area",
+    "brand",
+    "therapy",
+    "product",
+    "segment",
+)
+"""How the explore table can be grouped; the first is the default."""
 
 # The view the app opens on.
 STANDARD_FILTERS: Final[dict[str, tuple[str, ...]]] = {

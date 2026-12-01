@@ -7,7 +7,7 @@ import {
   setDemandPct,
   toggleStatus,
 } from "@/features/item/lib/edit";
-import { at, compact, dayLabel } from "@/lib/format";
+import { at, compact, dayLabel, MINUS } from "@/lib/format";
 import type { WhatIf } from "@/lib/what-if";
 
 /** One change of a what-if, in words, with the way to take it back. */
@@ -16,8 +16,6 @@ export interface Change {
   text: string;
   undo: (whatIf: WhatIf) => WhatIf;
 }
-
-const MINUS = "−";
 
 function demandChange(whatIf: WhatIf): Change[] {
   if (whatIf.demandPct === 0) {
